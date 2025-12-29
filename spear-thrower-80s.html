@@ -1,0 +1,3096 @@
+﻿<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spjutkastning - 80s Arcade Edition (Standalone)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>:root {
+    --bg-color: #050510;
+    --text-color: #e0f8cf;
+    /* Classic phosphor green/white tint */
+    --neon-pink: #ff00ff;
+    --neon-cyan: #00ffff;
+    --neon-yellow: #ffff00;
+    --grid-color: rgba(255, 0, 255, 0.2);
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background-color: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'Press Start 2P', cursive, monospace;
+    color: var(--text-color);
+    user-select: none;
+}
+
+/* CRT Screen Effect Container */
+body::before {
+    content: " ";
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    right: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+    z-index: 10;
+    background-size: 100% 2px, 3px 100%;
+    pointer-events: none;
+}
+
+/* Vignette / Screen Glow */
+body::after {
+    content: " ";
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    right: 0;
+    background: radial-gradient(circle, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.6) 100%);
+    z-index: 10;
+    pointer-events: none;
+    box-shadow: inset 0 0 5rem rgba(0, 0, 0, 0.9);
+}
+
+#game-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    /* Optional: Slight blur for retro softness */
+    /* filter: blur(0.5px); */
+}
+
+#ui-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 20;
+    /* Above scanlines for clarity? Or below? Let's keep above for readability */
+    pointer-events: none;
+    padding: 2rem;
+    box-sizing: border-box;
+    text-shadow: 2px 2px 0px #000, 0 0 10px var(--neon-cyan);
+}
+
+#score-board {
+    position: absolute;
+    top: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    font-size: 1rem;
+    /* Smaller font for pixel fonts */
+    background: rgba(0, 0, 20, 0.8);
+    padding: 1rem 2rem;
+    border: 2px solid var(--neon-cyan);
+    box-shadow: 0 0 15px var(--neon-cyan);
+    text-align: center;
+}
+
+#score-board span {
+    display: block;
+    color: var(--neon-cyan);
+}
+
+#score-board #score,
+#score-board #high-score {
+    color: #fff;
+    font-size: 1.2rem;
+}
+
+#power-container {
+    position: absolute;
+    bottom: 20px;
+    /* Below controls hint? Or move hint up. Let's put this at very bottom */
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    width: 300px;
+}
+
+#power-container .label {
+    font-size: 0.8rem;
+    color: var(--neon-pink);
+    text-shadow: 0 0 5px var(--neon-pink);
+    letter-spacing: 2px;
+}
+
+#power-meter {
+    width: 100%;
+    height: 20px;
+    background: #000;
+    border: 2px solid #555;
+    padding: 2px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    position: relative;
+    box-sizing: border-box;
+    /* IMPORTANT to keep within width */
+}
+
+#power-bar {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #00ff00, #ffff00, #ff0000);
+    box-shadow: 0 0 10px #00ff00;
+    transition: width 0.1s linear;
+    /* Smoothness */
+}
+
+#controls-hint {
+    position: absolute;
+    bottom: 150px;
+    /* Moved up to make room for power meter */
+    left: 50%;
+    width: 80%;
+    transform: translateX(-50%);
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--neon-yellow);
+    line-height: 1.8;
+    text-shadow: 2px 2px 0 #000;
+    animation: blink 1s infinite alternate;
+}
+
+#controls-hint strong {
+    font-size: 1.5rem;
+    /* Larger font */
+    color: #fff;
+    /* White main text for specific "pink" complaints, or keep pink but make it readable? User said pink is hard to read. Let's try White with Pink Glow */
+    text-shadow:
+        3px 3px 0px #000,
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000;
+    /* Heavy outline */
+    background: rgba(0, 0, 0, 0.7);
+    padding: 10px 20px;
+    border: 3px solid var(--neon-pink);
+    border-radius: 8px;
+    display: inline-block;
+    box-shadow: 0 0 15px var(--neon-pink);
+    margin-bottom: 10px;
+}
+
+@keyframes blink {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0.7;
+    }
+}    </style>
+</head>
+<body>
+    <div id="ui-layer">
+        <div id="score-board">
+            <span>Score: <span id="score">0</span>m</span>
+            <span>High Score: <span id="high-score">0</span>m</span>
+        </div>
+        <div id="power-container">
+            <span class="label">POWER</span>
+            <div id="power-meter">
+                <div id="power-bar"></div>
+            </div>
+        </div>
+        <div id="controls-hint">
+            <strong>Tryck A och D snabbt fÃ¶r att springa!</strong><br>
+            Tryck SPACE fÃ¶r att kasta
+        </div>
+    </div>
+    <canvas id="game-canvas"></canvas>
+    <script>
+// --- src/game/Input.js ---
+class Input {
+    constructor() {
+        this.keys = {};
+        this.lastKeyPressed = null;
+        this.onRunStep = null; // Callback for valid run step (A/D alternate)
+        this.onSpaceDown = null; // Prepare throw
+        this.onSpaceUp = null;   // Release throw
+
+        this.setupListeners();
+    }
+
+    setupListeners() {
+        window.addEventListener('keydown', (e) => {
+            const key = e.code;
+
+            // Track key state
+            this.keys[key] = true;
+
+            // Prevent default scrolling/actions for game keys
+            if (['Space', 'KeyA', 'KeyD'].includes(key)) {
+                e.preventDefault();
+            }
+
+            // Only trigger on initial press, not hold repeat
+            if (key === 'Space' && !e.repeat) {
+                if (this.onSpaceDown) this.onSpaceDown();
+            }
+
+            // Alternating A/D logic
+            if (key === 'KeyA' || key === 'KeyD') {
+                if (this.lastKeyPressed !== key) {
+                    this.lastKeyPressed = key;
+                    if (this.onRunStep) this.onRunStep();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            this.keys[e.code] = false;
+
+            if (e.code === 'Space') {
+                if (this.onSpaceUp) this.onSpaceUp();
+            }
+        });
+    }
+}
+
+// --- src/game/Physics.js ---
+class Physics {
+    constructor() {
+        this.gravity = 0.4;
+        this.airResistance = 0.99;
+        this.groundLevel = window.innerHeight - 50; // Simple ground level
+    }
+
+    update(entity) {
+        if (entity.isLanded) return;
+
+        // Apply forces
+        entity.vx *= this.airResistance;
+        entity.vy += this.gravity; // Gravity adds to Y velocity
+
+        // Apply velocity
+        entity.x += entity.vx;
+        entity.y += entity.vy;
+
+        // Rotation follows velocity vector
+        entity.rotation = Math.atan2(entity.vy, entity.vx);
+
+        // Ground collision
+        if (entity.y >= this.groundLevel) {
+            entity.y = this.groundLevel;
+            entity.vx = 0;
+            entity.vy = 0;
+            entity.isLanded = true;
+
+            // Stick into ground at angle
+            // (Just logic flag, rendering will handle visual)
+            if (this.onLand) this.onLand(entity);
+        }
+    }
+}
+
+// --- src/game/Stats.js ---
+class Stats {
+    constructor() {
+        this.strength = 10; // Base strength
+        this.money = 0;
+
+        // Gym Upgrades (Weight System)
+        this.weightPerSide = 0; // kg per side
+        this.strengthPerRep = 1;
+
+        // Legs
+        this.legStrength = 0;
+
+        // Power-ups
+        this.steroidEndTime = 0;
+
+        // Developer
+        this.devMode = false;
+    }
+
+    train() {
+        // Dynamic Strength Gain based on Weight
+        // Base 1 + 1 per 10kg loaded?
+        // Total load = 20 + 2*side
+        const totalWeight = 20 + (this.weightPerSide * 2);
+
+        // Formula: 1 + (TotalWeight - 20) / 10
+        // e.g. 20kg -> 1.0
+        // 30kg -> 2.0
+        // 100kg -> 9.0
+        let baseGain = 1 + ((totalWeight - 20) / 10);
+
+        let gain = this.isSteroidsActive() ? baseGain * 2 : baseGain;
+        if (this.devMode) gain *= 10;
+
+        this.strength += gain;
+    }
+
+    trainLegs() {
+        // "const totalWeight = 20 + (this.weightPerSide * 2);"
+        const totalWeight = 20 + (this.weightPerSide * 2);
+        let baseGain = 1 + ((totalWeight - 20) / 10);
+
+        let gain = this.isSteroidsActive() ? baseGain * 2 : baseGain;
+        if (this.devMode) gain *= 10;
+
+        this.legStrength += gain;
+    }
+
+    addMoney(amount) {
+        this.money += amount;
+    }
+
+    isSteroidsActive() {
+        return Date.now() < this.steroidEndTime;
+    }
+
+    activateSteroids(durationSeconds) {
+        this.steroidEndTime = Date.now() + (durationSeconds * 1000);
+    }
+
+    buyWeight(weightAmount, cost) {
+        if (this.money >= cost) {
+            this.money -= cost;
+            this.weightPerSide += weightAmount;
+            return true;
+        }
+        return false;
+    }
+
+    // Deprecated but kept for compatibility logic helper if needed
+    getTotalWeight() {
+        return 20 + (this.weightPerSide * 2);
+    }
+
+    getPowerMultiplier() {
+        // Nerfed factor: 0.01 per strength point
+        // E.g. Strength 50 => +0.5x multiplier (Total 1.5x damage... wait physics uses it differently)
+        // Original: strength / 10.
+        // New: strength / 100.
+        return this.strength / 100;
+    }
+}
+
+// --- src/game/Spear.js ---
+class Spear {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+        this.rotation = 0;
+        this.isLanded = false;
+
+        this.width = 80; // Longer spear
+        this.height = 4;
+        this.color = '#ffffff';
+        this.tipColor = '#00ffff';
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.rotation);
+
+        // Draw Shaft
+        ctx.fillStyle = this.color;
+
+        // Center of mass adjustments if needed, but centering on x/y is fine for now
+        ctx.fillRect(-this.width / 2, -this.height / 2, this.width, this.height);
+
+        // Draw Tip
+        ctx.fillStyle = this.tipColor;
+        ctx.beginPath();
+        ctx.moveTo(this.width / 2, -this.height / 2);
+        ctx.lineTo(this.width / 2 + 20, 0); // Sharper tip
+        ctx.lineTo(this.width / 2, this.height / 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+}
+
+// --- src/game/Player.js ---
+class Player {
+    constructor(gameHeight) {
+        this.x = 50; // Start position
+        this.y = gameHeight - 120; // Standing on ground
+        this.speed = 0;
+        this.maxSpeed = 15;
+        this.friction = 0.98;
+        this.acceleration = 1.5;
+
+        this.width = 40;
+        this.height = 80;
+
+        // Animation
+        this.legAngle = 0;
+        this.armAngle = 0;
+        this.isRunning = false;
+
+        // Colors
+        this.skinColor = '#ffb6c1'; // Light neon pinkish
+        this.shirtColor = '#00ffff'; // Cyan Jersey
+        this.shortsColor = '#ff00ff'; // Magenta Shorts
+    }
+
+    accelerate() {
+        const acc = this.currentAccel || this.acceleration;
+        const max = this.currentMaxSpeed || this.maxSpeed;
+
+        this.speed += acc;
+        if (this.speed > max) this.speed = max;
+        this.isRunning = true;
+    }
+
+    update(stats) {
+        // Stats-based Speed Modifiers
+        const legBonus = stats ? stats.legStrength : 0;
+
+        // Acceleration: Base 1.5 + Bonus
+        // Each legStrength point adds 0.05 accel
+        const accel = this.acceleration + (legBonus * 0.05);
+
+        // Friction: Base 0.98 + Bonus
+        // Each point adds 0.0002 retention (closer to 1.0)
+        // Cap at 0.995 to prevent perpetual motion
+        const friction = Math.min(0.995, 0.98 + (legBonus * 0.0002));
+
+        // Speed Cap usually 15, let's allow it to go slightly higher?
+        // Or just let acceleration reach it faster.
+        // Let's buff Max Speed slightly too
+        const maxSpd = this.maxSpeed + (legBonus * 0.05);
+
+        // Apply friction
+        this.speed *= friction;
+        if (this.speed < 0.1) {
+            this.speed = 0;
+            this.isRunning = false;
+        }
+
+        // Logic check for acceleration call
+        // We modify the accelerate method to use these or pass stats there too?
+        // Actually, accelerate() is called from Input. 
+        // Let's store current stats-derived values on the instance during update? 
+        // Or better: update accelerate() to look at a stored 'power' property updated here.
+        this.currentAccel = accel;
+        this.currentMaxSpeed = maxSpd;
+
+        // Move
+        this.x += this.speed;
+
+        // Animation updates
+        if (this.isRunning) {
+            this.legAngle += this.speed * 0.25; // Smoother, slower steps
+            this.armAngle = Math.sin(this.legAngle) * 0.8;
+        } else {
+            // Return to neutral
+            this.legAngle = 0;
+            this.armAngle = -0.5; // Holding spear up ready
+        }
+    }
+
+    draw(ctx, strength = 10) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+
+        // --- BEEF CALCULATIONS ---
+        const multiplier = strength / 100;
+
+        // Range: 1.5x to 5.0x
+        // < 1.5: No beef (0)
+        // > 5.0: Max beef (1.0)
+
+        let progress = 0;
+        if (multiplier > 1.5) {
+            progress = Math.min(1, (multiplier - 1.5) / 3.5); // 3.5 is the range (5.0 - 1.5)
+        }
+
+        const beefLevel = Math.floor(progress * 10); // 0 to 10 for logic
+
+        // Scale: 1.0 to 1.6
+        const scale = 1.0 + (progress * 0.6);
+
+        // Visual Width increase (Muscles)
+        ctx.scale(scale, scale);
+
+        // Adjust Y to keep feet on ground (Scaling grows down too)
+        // If we scale from (0,0) which is this.x,this.y (ground-ish? no this.y is top left usually? 
+        // No, this.y passed in constructor is HEIGHT - 120. 
+        // In drawn, we rect from local coordinates.
+        // Let's just create a slight offset to compensate for foot position if needed
+        // Simpler: Just scale pivot at bottom center.
+
+        // --- ANIMATION ---
+        const leftLegAngle = Math.sin(this.legAngle) * 0.8;
+        const rightLegAngle = Math.sin(this.legAngle + Math.PI) * 0.8;
+
+        // Draw Legs
+        this.drawLeg(ctx, leftLegAngle, -5);
+
+        // Body (Torso) - Widen with beef
+        const torsoWidth = 20 + (beefLevel * 2);
+        const torsoX = -torsoWidth / 2;
+
+        ctx.fillStyle = this.shirtColor;
+        ctx.fillRect(torsoX, 30, torsoWidth, 35);
+
+        // Head
+        ctx.fillStyle = this.skinColor;
+        ctx.beginPath();
+        ctx.arc(0, 15, 12 + (beefLevel * 0.5), 0, Math.PI * 2); // Bigger head too
+        ctx.fill();
+
+        // Arms 
+        ctx.save();
+        ctx.translate(0, 35); // Shoulder pivot
+        ctx.rotate(this.armAngle);
+
+        // Arm Thickness
+        const armThick = 10 + beefLevel;
+
+        ctx.fillStyle = this.skinColor;
+        ctx.fillRect(-5, -armThick / 2, 30, armThick); // Arm sticking out
+
+        // Spear rendering (if holding)
+        if (this.hasSpear) {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.save();
+            ctx.translate(20, 0);
+            ctx.rotate(-0.2);
+            ctx.fillRect(-30, -2, 80, 4 * scale); // Thicker spear for giant?
+            ctx.restore();
+        }
+        ctx.restore();
+
+        // Draw Front Leg
+        this.drawLeg(ctx, rightLegAngle, 5);
+
+        ctx.restore();
+    }
+
+    drawLeg(ctx, angle, xOffset) {
+        ctx.save();
+        ctx.translate(xOffset, 60);
+        ctx.rotate(angle);
+
+        // Thigh
+        ctx.fillStyle = this.shortsColor;
+        ctx.fillRect(-6, -5, 12, 20);
+
+        // Shin
+        ctx.fillStyle = this.skinColor;
+        ctx.fillRect(-5, 15, 10, 20);
+
+        // Foot
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-5, 35, 14, 8);
+
+        ctx.restore();
+    }
+}
+
+// --- src/game/Gym.js ---
+class Gym {
+    constructor(game) {
+        this.game = game;
+
+        this.mode = 'BENCH'; // BENCH, SQUAT
+
+        // --- BENCH VARS ---
+        this.liftOffset = 0;
+        this.maxLift = 80;
+        this.repState = 'DOWN';
+        this.reps = 0;
+
+        // --- EXTREME EFFECTS ---
+        this.shakeTimer = 0;
+        this.steamParticles = [];
+        for (let i = 0; i < 5; i++) {
+            this.steamParticles.push({
+                x: (Math.random() * 0.8 + 0.1) * 800, // Placeholder w, will fix in draw
+                y: 40,
+                opacity: Math.random(),
+                speed: 0.5 + Math.random()
+            });
+        }
+        // --- SQUAT VARS ---
+        this.squatOffset = 0; // 0 = Standing, 100 = Crouched
+        this.maxSquat = 60;
+        this.squatState = 'UP'; // UP (Start), DOWN (Crouched)
+        this.squatLegs = 0; // Reps
+
+        // Visuals
+        this.benchColor = '#555';
+    }
+
+    update() {
+        const spacePressed = this.game.input.keys['Space'];
+
+        // Switch Mode
+        // Input.js uses e.code (KeyB, KeyS)
+        if (this.game.input.keys['KeyB']) this.mode = 'BENCH';
+        if (this.game.input.keys['KeyS']) this.mode = 'SQUAT';
+
+        if (this.mode === 'BENCH') {
+            this.updateBench(spacePressed);
+        } else {
+            this.updateSquat(spacePressed);
+        }
+    }
+
+    updateBench(spacePressed) {
+        if (spacePressed) {
+            this.liftOffset += 4;
+            if (this.liftOffset > this.maxLift) {
+                this.liftOffset = this.maxLift;
+                if (this.repState === 'DOWN' && this.liftOffset > this.maxLift - 10) {
+                    this.repState = 'UP';
+                    this.reps++;
+                    this.game.stats.train();
+                    this.game.sound.playGrunt();
+                    this.game.sound.playCheer();
+                    this.shakeTimer = 10; // Trigger screen shake
+                }
+            }
+        } else {
+            this.liftOffset -= 5;
+            if (this.liftOffset < 0) {
+                this.liftOffset = 0;
+                this.repState = 'DOWN';
+            }
+        }
+    }
+
+    updateSquat(spacePressed) {
+        // Squat: SPACE pushes UP (Stand), Release falls DOWN (Crouch)
+        // Reverse of Bench?
+        // Actually physically:
+        // Hold Space = Exert Force (Stand Up against gravity)
+        // Release = Gravity pulls down (Crouch)
+
+        if (spacePressed) {
+            // Pushing UP (Reducing offset)
+            this.squatOffset -= 4;
+            if (this.squatOffset < 0) {
+                this.squatOffset = 0; // Fully Standing
+
+                if (this.squatState === 'DOWN') {
+                    this.squatState = 'UP';
+                    this.game.stats.trainLegs();
+                    this.squatLegs++;
+                    this.game.sound.playGrunt();
+                    if (this.game.stats.getTotalWeight() >= 50) this.game.sound.playCheer();
+                }
+            }
+        } else {
+            // Dropping DOWN (Increasing offset)
+            this.squatOffset += 5;
+            if (this.squatOffset > this.maxSquat) {
+                this.squatOffset = this.maxSquat; // Deep Squat
+                this.squatState = 'DOWN';
+            }
+        }
+    }
+
+    drawGymBackground(ctx, w, h) {
+        // 1. Walls & Floor
+        const wallH = h * 0.7;
+
+        // Wall Gradient
+        const wallGrad = ctx.createLinearGradient(0, 0, 0, wallH);
+        wallGrad.addColorStop(0, '#0a0a0f');
+        wallGrad.addColorStop(1, '#151525');
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(0, 0, w, wallH);
+
+        // Ceiling Vents/Pipes
+        ctx.fillStyle = '#111';
+        ctx.fillRect(0, 0, w, 40);
+        ctx.strokeStyle = '#222';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(0, 25);
+        ctx.lineTo(w, 25);
+        ctx.stroke();
+
+        // Floor (Heavy Rubber Mats)
+        ctx.fillStyle = '#0a0a12';
+        ctx.fillRect(0, wallH, w, h - wallH);
+
+        // Speckled Floor Texture
+        for (let i = 0; i < 200; i++) {
+            const sx = (Math.sin(i * 999) * 0.5 + 0.5) * w;
+            const sy = wallH + ((Math.cos(i * 888) * 0.5 + 0.5) * (h - wallH));
+            ctx.fillStyle = i % 2 === 0 ? '#1a1a2e' : '#2e1a2e';
+            ctx.fillRect(sx, sy, 2, 2);
+        }
+
+        // Perspective Grid
+        ctx.strokeStyle = '#00ffff';
+        ctx.lineWidth = 1;
+        const gridLines = 10;
+        for (let i = 0; i <= gridLines; i++) {
+            const y = wallH + (Math.pow(i / gridLines, 1.3) * (h - wallH));
+            ctx.globalAlpha = 0.05 + (i / gridLines) * 0.15;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+        }
+        ctx.globalAlpha = 1.0;
+
+        // 2. Parallax Cyber-City Window
+        const winW = 500;
+        const winH = 260;
+        const winX = w / 2 - winW / 2;
+        const winY = 80;
+
+        ctx.strokeStyle = '#ff00ff';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(winX - 5, winY - 5, winW + 10, winH + 10);
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#ff00ff';
+        ctx.strokeRect(winX, winY, winW, winH);
+        ctx.shadowBlur = 0;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(winX, winY, winW, winH);
+        ctx.clip();
+        ctx.fillStyle = '#050510';
+        ctx.fillRect(winX, winY, winW, winH);
+
+        const cityTime = Date.now() / 60;
+        ctx.fillStyle = '#150015';
+        for (let i = 0; i < 25; i++) {
+            const bx = winX + ((i * 45 - cityTime * 0.4) % (winW + 90)) - 45;
+            const bh = 50 + Math.sin(i * 1.8) * 30;
+            ctx.fillRect(bx, winY + winH - bh, 35, bh);
+        }
+        ctx.restore();
+
+        // 3. RECOGNIZABLE ARNOLD PORTRAIT (Frontal Double Bicep Pose)
+        const postX = w / 2 - 500;
+        const postY = 80;
+        const postW = 160;
+        const postH = 230;
+
+        // Frame
+        ctx.fillStyle = '#333';
+        ctx.fillRect(postX - 10, postY - 10, postW + 20, postH + 20);
+        ctx.fillStyle = '#111';
+        ctx.fillRect(postX, postY, postW, postH);
+
+        const ox = postX + 80;
+        const oy = postY + 120;
+
+        // Hair (Iconic Arnold/Flat top style) - Brown
+        ctx.fillStyle = '#4b3621';
+        ctx.fillRect(ox - 22, oy - 105, 44, 15);
+        ctx.fillRect(ox - 24, oy - 100, 48, 8);
+
+        // Skin (Tan/Bronze)
+        ctx.fillStyle = '#cd853f';
+
+        // Face Shape (Strong jaw)
+        ctx.beginPath();
+        ctx.ellipse(ox, oy - 85, 18, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(ox - 15, oy - 75, 30, 12); // Strong jawline
+
+        // Face Details (High contrast)
+        ctx.fillStyle = '#8b4513'; // Darker tan for shading
+        ctx.fillRect(ox - 10, oy - 85, 4, 3); // Eyes
+        ctx.fillRect(ox + 6, oy - 85, 4, 3);
+        ctx.fillRect(ox - 2, oy - 82, 4, 12); // Strong nose
+        ctx.fillRect(ox - 10, oy - 68, 20, 3); // Mouth line
+
+        // Body (Massive Chest & Traps)
+        ctx.fillStyle = '#cd853f';
+        ctx.beginPath();
+        ctx.moveTo(ox - 55, oy - 60);
+        ctx.quadraticCurveTo(ox, oy - 95, ox + 55, oy - 60);
+        ctx.fill();
+        ctx.fillRect(ox - 50, oy - 60, 100, 45); // Chest area
+
+        // Pec Definition
+        ctx.fillStyle = '#8b4513';
+        ctx.fillRect(ox - 1, oy - 60, 2, 45); // Mid pect
+        ctx.fillRect(ox - 45, oy - 30, 40, 10); // Lower pec shadow
+        ctx.fillRect(ox + 5, oy - 30, 40, 10);
+
+        // 4-Pack/Abs
+        ctx.fillStyle = '#cd853f';
+        ctx.fillRect(ox - 25, oy - 15, 50, 60);
+        ctx.fillStyle = '#8b4513';
+        for (let i = 0; i < 3; i++) {
+            ctx.fillRect(ox - 18, oy - 5 + i * 15, 12, 6);
+            ctx.fillRect(ox + 6, oy - 5 + i * 15, 12, 6);
+        }
+
+        // Flexed Arms (Iconic Pose)
+        const drawArm = (isLeft) => {
+            const dir = isLeft ? -1 : 1;
+            ctx.fillStyle = '#cd853f';
+            ctx.strokeStyle = '#8b4513';
+            ctx.lineWidth = 14;
+
+            // Shoulder to Bicep
+            ctx.beginPath();
+            ctx.moveTo(ox + 45 * dir, oy - 55);
+            ctx.lineTo(ox + 80 * dir, oy - 90);
+            ctx.stroke();
+
+            // Forearm out
+            ctx.beginPath();
+            ctx.moveTo(ox + 80 * dir, oy - 90);
+            ctx.lineTo(ox + 60 * dir, oy - 120);
+            ctx.stroke();
+
+            // Bicep Peak circle
+            ctx.beginPath();
+            ctx.arc(ox + 80 * dir, oy - 90, 22, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Highlight on peak
+            ctx.fillStyle = '#deb887';
+            ctx.beginPath();
+            ctx.arc(ox + 85 * dir, oy - 95, 8, 0, Math.PI * 2);
+            ctx.fill();
+        };
+        drawArm(-1);
+        drawArm(1);
+
+        // Text Labels
+        ctx.fillStyle = '#ffcc00';
+        ctx.font = '14px "Press Start 2P"';
+        ctx.textAlign = 'center';
+        ctx.fillText("ARNOLD", ox, postY + 30);
+        ctx.fillStyle = '#fff';
+        ctx.font = '8px "Press Start 2P"';
+        ctx.fillText("THE GOAT / MR. OLYMPIA", ox, postY + postH - 10);
+
+        // 4. EXPANDED GYM EQUIPMENT
+        // Lat Pulldown Machine (Right side)
+        const lx = w / 2 + 380;
+        const ly = h - 380;
+        ctx.fillStyle = '#222';
+        ctx.fillRect(lx, ly, 15, 300); // Support
+        ctx.fillRect(lx - 20, ly, 70, 10); // Top bar
+        ctx.fillStyle = '#111';
+        ctx.fillRect(lx + 20, ly + 90, 45, 6); // Pull Bar
+        ctx.fillStyle = '#411';
+        ctx.fillRect(lx + 20, ly + 220, 40, 12); // Seat
+
+        // Leg Press Machine (Further right)
+        const lpx = w / 2 + 500;
+        const lpy = h - 250;
+        ctx.fillStyle = '#333';
+        ctx.fillRect(lpx, lpy, 80, 10); // Base
+        ctx.fillRect(lpx + 30, lpy - 60, 10, 60); // Sled guide
+        ctx.fillStyle = '#111';
+        ctx.fillRect(lpx + 10, lpy - 70, 50, 10); // Foot plate
+
+        // Squat Rack (Back wall left)
+        const srx = w / 2 - 300;
+        const sry = wallH - 150;
+        ctx.strokeStyle = '#222';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(srx, sry, 120, 150);
+        ctx.fillRect(srx - 10, sry + 140, 140, 10); // Base
+
+        // Scattered Weights on floor
+        ctx.fillStyle = '#111';
+        for (let i = 0; i < 5; i++) {
+            const wx = w / 2 - 400 + (i * 150) + Math.sin(i) * 50;
+            const wy = h - 40 + Math.cos(i) * 20;
+            ctx.beginPath();
+            ctx.ellipse(wx, wy, 20, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Dumbbell Rack (Left side far)
+        const rx = w / 2 - 580;
+        const ry = h - 220;
+        ctx.fillStyle = '#333';
+        ctx.fillRect(rx, ry, 150, 6);
+        ctx.fillRect(rx, ry + 40, 150, 6);
+        for (let i = 0; i < 6; i++) {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(rx + 10 + i * 22, ry - 12, 10, 12); // Weights
+            ctx.fillRect(rx + 10 + i * 22, ry + 28, 12, 14);
+        }
+    }
+
+    drawNPCLifters(ctx, w, h) {
+        const time = Date.now() / 500;
+        const cx = w / 2;
+
+        const drawStickman = (x, y, scale, offset, type) => {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+            ctx.strokeStyle = '#555';
+            ctx.lineWidth = 3;
+            const cycle = Math.sin(time + offset) * 0.5 + 0.5; // 0 to 1
+
+            if (type === 'CURL') {
+                // Head
+                ctx.beginPath(); ctx.arc(0, -50, 8, 0, Math.PI * 2); ctx.stroke();
+                // Torso
+                ctx.beginPath(); ctx.moveTo(0, -42); ctx.lineTo(0, -10); ctx.stroke();
+                // Legs
+                ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(-10, 10); ctx.moveTo(0, -10); ctx.lineTo(10, 10); ctx.stroke();
+                // Animated Arms (Curls)
+                const curl = cycle * 25;
+                ctx.beginPath();
+                ctx.moveTo(0, -35); ctx.lineTo(-15, -35 + curl);
+                ctx.moveTo(0, -35); ctx.lineTo(15, -35 + curl);
+                ctx.stroke();
+                // Dumbbells
+                ctx.fillStyle = '#111';
+                ctx.fillRect(-22, -40 + curl, 14, 10);
+                ctx.fillRect(8, -40 + curl, 14, 10);
+            }
+            else if (type === 'BENCH') {
+                // Bench
+                ctx.fillStyle = '#222';
+                ctx.fillRect(-40, 0, 80, 10);
+                // Body (lying)
+                ctx.beginPath(); ctx.moveTo(-30, -5); ctx.lineTo(30, -5); ctx.stroke();
+                // Head
+                ctx.beginPath(); ctx.arc(-35, -12, 6, 0, Math.PI * 2); ctx.stroke();
+                // Arms & Bar
+                const pressY = -45 + cycle * 35;
+                ctx.beginPath();
+                ctx.moveTo(5, -5); ctx.lineTo(15, pressY);
+                ctx.stroke();
+                ctx.strokeStyle = '#888';
+                ctx.beginPath(); ctx.moveTo(-50, pressY); ctx.lineTo(50, pressY); ctx.stroke();
+                // Plates
+                ctx.fillStyle = '#000';
+                ctx.fillRect(-55, pressY - 10, 8, 20);
+                ctx.fillRect(47, pressY - 10, 8, 20);
+            }
+            else if (type === 'SQUAT') {
+                const squatY = cycle * 20;
+                // Head
+                ctx.beginPath(); ctx.arc(0, -50 + squatY, 8, 0, Math.PI * 2); ctx.stroke();
+                // Torso
+                ctx.beginPath(); ctx.moveTo(0, -42 + squatY); ctx.lineTo(0, -10); ctx.stroke();
+                // Legs (bending)
+                ctx.beginPath();
+                ctx.moveTo(0, -10); ctx.lineTo(-15, 0); ctx.lineTo(-10, 10);
+                ctx.moveTo(0, -10); ctx.lineTo(15, 0); ctx.lineTo(10, 10);
+                ctx.stroke();
+                // Bar
+                ctx.strokeStyle = '#888';
+                ctx.beginPath(); ctx.moveTo(-45, -45 + squatY); ctx.lineTo(45, -45 + squatY); ctx.stroke();
+                ctx.fillStyle = '#000';
+                ctx.fillRect(-50, -60 + squatY, 8, 30);
+                ctx.fillRect(42, -60 + squatY, 8, 30);
+            }
+            else if (type === 'DEADLIFT') {
+                const lift = cycle * 40;
+                // Torso (bending)
+                ctx.beginPath();
+                ctx.moveTo(0, -10);
+                ctx.lineTo(25 - lift * 0.5, -40 + lift * 0.2); // Back tilting
+                ctx.stroke();
+                // Head
+                ctx.beginPath(); ctx.arc(28 - lift * 0.5, -48 + lift * 0.2, 7, 0, Math.PI * 2); ctx.stroke();
+                // Legs
+                ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(-5, 10); ctx.moveTo(0, -10); ctx.lineTo(5, 10); ctx.stroke();
+                // Arms & Bar
+                ctx.strokeStyle = '#888';
+                const barY = 10 - lift;
+                ctx.beginPath(); ctx.moveTo(0, barY); ctx.lineTo(40, barY); ctx.stroke();
+                // Arms
+                ctx.strokeStyle = '#555';
+                ctx.beginPath(); ctx.moveTo(20, -35 + lift * 0.2); ctx.lineTo(20, barY); ctx.stroke();
+                // Plates
+                ctx.fillStyle = '#000';
+                ctx.beginPath(); ctx.arc(10, barY, 15, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(30, barY, 15, 0, Math.PI * 2); ctx.fill();
+            }
+
+            ctx.restore();
+        };
+
+        // Populate Gym with NPCs
+        drawStickman(cx - 680, h - 200, 1.0, 0, 'CURL');     // Far Left
+        drawStickman(cx - 500, h - 350, 0.9, 1.2, 'BENCH');   // Background Mid-Left
+        drawStickman(cx - 350, h - 180, 1.1, 2.5, 'SQUAT');   // Near Left
+        drawStickman(cx + 320, h - 180, 1.1, 0.5, 'DEADLIFT'); // Near Right
+        drawStickman(cx + 550, h - 350, 0.9, 3.1, 'BENCH');    // Background Mid-Right
+        drawStickman(cx + 700, h - 220, 1.0, 1.8, 'CURL');     // Far Right
+    }
+
+    drawSteam(ctx, w, h) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+        this.steamParticles.forEach(p => {
+            p.opacity -= 0.01;
+            p.y += p.speed;
+            if (p.opacity <= 0) {
+                p.y = 40;
+                p.x = (Math.random() * 0.8 + 0.1) * w;
+                p.opacity = 0.3 + Math.random() * 0.5;
+            }
+            ctx.globalAlpha = p.opacity;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 10 + Math.sin(p.opacity * 10) * 5, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1.0;
+    }
+
+    draw(ctx) {
+        const w = this.game.width;
+        const h = this.game.height;
+        const cx = w / 2;
+        const cy = h / 2;
+
+        ctx.save(); // Save for potential shake/effects
+
+        // Screen Shake
+        if (this.shakeTimer > 0) {
+            const sx = (Math.random() - 0.5) * 10;
+            const sy = (Math.random() - 0.5) * 10;
+            ctx.translate(sx, sy);
+            this.shakeTimer--;
+        }
+
+        // Extreme Neon Pulse (Global)
+        if (Date.now() % 1000 < 200) {
+            ctx.fillStyle = 'rgba(255, 0, 255, 0.05)';
+            ctx.fillRect(0, 0, w, h);
+        }
+
+        this.drawGymBackground(ctx, w, h);
+        this.drawSteam(ctx, w, h);
+        this.drawNPCLifters(ctx, w, h);
+
+        // --- CHEERLEADERS ---
+        this.drawCheerleaders(ctx, w, h);
+
+        // Header
+        ctx.fillStyle = '#ff00ff';
+        ctx.font = '30px "Press Start 2P"';
+        ctx.textAlign = 'center';
+        ctx.fillText("GYM TIME", cx, 50);
+
+        // Roids Timer
+        if (this.game.stats.isSteroidsActive()) {
+            const remaining = Math.ceil((this.game.stats.steroidEndTime - Date.now()) / 1000);
+            const m = Math.floor(remaining / 60);
+            const s = (remaining % 60).toString().padStart(2, '0');
+
+            ctx.fillStyle = '#ff0000';
+            ctx.textAlign = 'right';
+            ctx.font = '16px "Press Start 2P"';
+
+            // Pulse effect
+            if (Math.floor(Date.now() / 200) % 2 === 0) {
+                ctx.fillStyle = '#ff5555';
+            }
+
+            ctx.fillText(`ROIDS ACTIVE: ${m}:${s}`, w - 20, 40);
+            ctx.textAlign = 'center'; // Reset
+        }
+
+        // Dev Mode Indicator
+        if (this.game.stats.devMode) {
+            ctx.fillStyle = '#ff00ff';
+            ctx.textAlign = 'right';
+            ctx.font = '16px "Press Start 2P"';
+            if (Math.floor(Date.now() / 100) % 2 === 0) ctx.fillStyle = '#ffff00';
+            ctx.fillText("DEV MODE (10x)", w - 20, 70);
+            ctx.textAlign = 'center';
+        }
+
+        ctx.font = '12px "Press Start 2P"';
+        ctx.fillStyle = this.mode === 'BENCH' ? '#ffff00' : '#555';
+        ctx.fillText("[B] BENCH PRESS", cx - 220, 65);
+        ctx.fillStyle = this.mode === 'SQUAT' ? '#ffff00' : '#555';
+        ctx.fillText("[S] SQUATS", cx + 220, 65);
+
+        if (this.mode === 'BENCH') {
+            this.drawBench(ctx, cx, cy, h);
+        } else {
+            this.drawSquat(ctx, cx, cy, h);
+        }
+
+        ctx.restore(); // Restore shake/effects
+    }
+
+    drawCheerleaders(ctx, w, h) {
+        const totalWeight = this.game.stats.getTotalWeight();
+        const count = Math.floor(totalWeight / 50);
+        if (count <= 0) return;
+
+        const baseY = h - 180;
+
+        for (let i = 0; i < count; i++) {
+            const isLeft = i % 2 === 0;
+            const sideIndex = Math.floor(i / 2);
+
+            const x = isLeft
+                ? (w / 2) - 250 - (sideIndex * 80)
+                : (w / 2) + 250 + (sideIndex * 80);
+
+            // Animation
+            const bounce = Math.sin(Date.now() / 150 + i * 2) * 15;
+            const y = baseY + bounce;
+
+            // --- 80s AEROBIC STYLE ---
+
+            // Hair (Big & Blonde)
+            ctx.fillStyle = '#ffff66'; // Blonde
+            ctx.beginPath();
+            ctx.arc(x, y - 5, 20, 0, Math.PI * 2); // Big hair volume
+            ctx.fill();
+
+            // Head
+            ctx.fillStyle = '#ffdab9'; // Peach skin
+            ctx.beginPath();
+            ctx.arc(x, y, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Smile
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(x, y + 2, 6, 0.2, Math.PI - 0.2);
+            ctx.stroke();
+
+            // Body (Leotard)
+            ctx.fillStyle = '#ff00ff'; // Neon Pink Top
+            ctx.fillRect(x - 8, y + 15, 16, 25);
+
+            // Legs (Leg warmers!)
+            ctx.strokeStyle = '#ffdab9'; // Legs
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(x - 5, y + 40);
+            ctx.lineTo(x - 10, y + 70); // Left Leg
+            ctx.moveTo(x + 5, y + 40);
+            ctx.lineTo(x + 10, y + 70); // Right Leg
+            ctx.stroke();
+
+            // Leg Warmers (Cyan)
+            ctx.strokeStyle = '#00ffff';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(x - 8, y + 60);
+            ctx.lineTo(x - 10, y + 70);
+            ctx.moveTo(x + 8, y + 60);
+            ctx.lineTo(x + 10, y + 70);
+            ctx.stroke();
+
+            // Arms (Cheering Up)
+            ctx.strokeStyle = '#ffdab9';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(x - 8, y + 20);
+            ctx.lineTo(x - 20, y - 5 + bounce * 0.5);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(x + 8, y + 20);
+            ctx.lineTo(x + 20, y - 5 + bounce * 0.5);
+            ctx.stroke();
+
+            // Pompoms (Flashing)
+            ctx.fillStyle = (Math.floor(Date.now() / 100) % 2 === 0) ? '#ff00ff' : '#00ffff';
+            ctx.beginPath();
+            ctx.arc(x - 20, y - 5 + bounce * 0.5, 8, 0, Math.PI * 2);
+            ctx.arc(x + 20, y - 5 + bounce * 0.5, 8, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    drawBench(ctx, cx, cy, h) {
+        const totalWeight = this.game.stats.getTotalWeight();
+        ctx.fillStyle = '#00ffff';
+        ctx.font = '16px "Press Start 2P"';
+        ctx.fillText(`Total Weight: ${totalWeight}kg`, cx, 120);
+        ctx.fillText(`Bench Reps: ${this.reps}`, cx, 150);
+
+        ctx.fillStyle = '#00ff00';
+        ctx.font = '14px "Press Start 2P"';
+        ctx.fillText(`Strength: ${Math.floor(this.game.stats.strength)}`, cx, 175);
+
+        // --- BENCH DRAWING (Existing) ---
+        // (Simplified for brevity in update, but copying full logic ensures it works)
+
+        // Bench
+        ctx.fillStyle = '#333';
+        ctx.fillRect(cx - 60, cy + 50, 120, 20);
+        ctx.fillRect(cx - 50, cy + 70, 10, 40);
+        ctx.fillRect(cx + 40, cy + 70, 10, 40);
+
+        // Head
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx - 30, cy + 30, 15, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Body
+        ctx.beginPath();
+        ctx.moveTo(cx - 15, cy + 40);
+        ctx.lineTo(cx + 40, cy + 40);
+        ctx.stroke();
+
+        // Legs
+        ctx.beginPath();
+        ctx.moveTo(cx + 40, cy + 40);
+        ctx.lineTo(cx + 60, cy + 10);
+        ctx.lineTo(cx + 80, cy + 50);
+        ctx.stroke();
+
+        // Arms
+        const shoulderX = cx - 10;
+        const shoulderY = cy + 35;
+        const barY = (shoulderY - 20) - this.liftOffset;
+
+        const dist = shoulderY - barY;
+        const elbowX = shoulderX - 20 * (1 - dist / 120);
+        const elbowY = shoulderY - dist / 2;
+
+        ctx.beginPath();
+        ctx.moveTo(shoulderX, shoulderY);
+        ctx.lineTo(elbowX, elbowY);
+        ctx.lineTo(shoulderX, barY);
+        ctx.stroke();
+
+        // Bar & Plates
+        this.drawBar(ctx, cx, barY);
+
+        // Controls
+        ctx.fillStyle = '#ffff00';
+        ctx.font = '12px "Press Start 2P"';
+        ctx.fillText("HOLD SPACE to Push", cx, h - 80);
+    }
+
+    drawSquat(ctx, cx, cy, h) {
+        const totalWeight = this.game.stats.getTotalWeight();
+        ctx.fillStyle = '#00ffff';
+        ctx.font = '16px "Press Start 2P"';
+        ctx.fillText(`Total Weight: ${totalWeight}kg`, cx, 120);
+        ctx.fillText(`Squat Reps: ${this.squatLegs}`, cx, 150);
+
+        ctx.fillStyle = '#00ff00';
+        ctx.font = '14px "Press Start 2P"';
+        ctx.fillText(`Leg Strength: ${Math.floor(this.game.stats.legStrength)}`, cx, 175);
+
+        // --- SQUAT DRAWING ---
+        // Standing Stickman
+        // Pivot at feet? Feet y = cy + 100
+        const footY = cy + 100;
+
+        // Calculate Body positions based on Squat Offset (0=Tall, 60=Low)
+        const kneeY = footY - 40 + (this.squatOffset * 0.5); // Knees go down/out
+        const hipY = footY - 80 + this.squatOffset; // Hips go down
+        const shoulderY = hipY - 50;
+        const headY = shoulderY - 20;
+
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 4;
+
+        // Legs (Diamond shape for squat)
+        // Left Leg
+        ctx.beginPath();
+        ctx.moveTo(cx - 20, footY); // L Foot
+        ctx.lineTo(cx - 30 - (this.squatOffset * 0.2), kneeY); // Knee out
+        ctx.lineTo(cx, hipY); // Hip
+        ctx.stroke();
+
+        // Right Leg
+        ctx.beginPath();
+        ctx.moveTo(cx + 20, footY); // R Foot
+        ctx.lineTo(cx + 30 + (this.squatOffset * 0.2), kneeY); // Knee out
+        ctx.lineTo(cx, hipY); // Hip
+        ctx.stroke();
+
+        // Torso
+        ctx.beginPath();
+        ctx.moveTo(cx, hipY);
+        ctx.lineTo(cx, shoulderY);
+        ctx.stroke();
+
+        // Head
+        ctx.beginPath();
+        ctx.arc(cx, headY, 15, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Arms holding bar (Hands at shoulders)
+        // Bar position
+        const barY = shoulderY + 5;
+
+        // Arms (Hands to Elbows to Body) - Simple, just hands on bar
+        ctx.beginPath();
+        ctx.moveTo(cx - 20, barY);
+        ctx.lineTo(cx - 30, barY + 20); // Elbow down
+        ctx.lineTo(cx, shoulderY + 10); // Shoulder
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(cx + 20, barY);
+        ctx.lineTo(cx + 30, barY + 20);
+        ctx.lineTo(cx, shoulderY + 10);
+        ctx.stroke();
+
+        // Draw Bar on Back
+        this.drawBar(ctx, cx, barY);
+
+        // Rack (Background)
+        ctx.fillStyle = '#333';
+        ctx.fillRect(cx - 120, footY - 150, 10, 150); // Left post
+        ctx.fillRect(cx + 110, footY - 150, 10, 150); // Right post
+
+        // Controls
+        ctx.fillStyle = '#ffff00';
+        ctx.font = '12px "Press Start 2P"';
+        ctx.fillText("HOLD SPACE to Stand", cx, h - 80);
+    }
+
+    drawBar(ctx, cx, barY) {
+        const barWidth = 220;
+
+        // Bar Shaft
+        ctx.strokeStyle = '#ccc';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(cx - barWidth / 2, barY);
+        ctx.lineTo(cx + barWidth / 2, barY);
+        ctx.stroke();
+
+        // Calculate Plate Configuration
+        let weight = this.game.stats.weightPerSide;
+
+        // Greedy Algorithm
+        const n25 = Math.floor(weight / 25);
+        weight %= 25;
+
+        const n15 = Math.floor(weight / 15);
+        weight %= 15;
+
+        const n5 = Math.floor(weight / 5);
+
+        // Inner Collars
+        ctx.fillStyle = '#888';
+        ctx.fillRect(cx - 60, barY - 10, 5, 20);
+        ctx.fillRect(cx + 55, barY - 10, 5, 20);
+
+        // Draw Plates (Start from Inner Collar outwards)
+        // Inner Start X: Left = cx - 65, Right = cx + 60
+        // Direction: Left goes -, Right goes +
+
+        const drawStack = (direction) => {
+            let xPos = direction === -1 ? cx - 65 : cx + 60;
+            const step = direction * 15; // Width + spacing
+
+            // Draw 25s (Red)
+            ctx.fillStyle = '#ff0000';
+            for (let i = 0; i < n25; i++) {
+                ctx.fillRect(direction === -1 ? xPos - 10 : xPos, barY - 40, 10, 80);
+                xPos += step;
+            }
+
+            // Draw 15s (Yellow)
+            ctx.fillStyle = '#ffff00';
+            for (let i = 0; i < n15; i++) {
+                ctx.fillRect(direction === -1 ? xPos - 10 : xPos, barY - 30, 10, 60);
+                xPos += step;
+            }
+
+            // Draw 5s (Green)
+            ctx.fillStyle = '#00ff00';
+            for (let i = 0; i < n5; i++) {
+                ctx.fillRect(direction === -1 ? xPos - 10 : xPos, barY - 20, 10, 40);
+                xPos += step;
+            }
+
+            // Outer clips? if needed
+        };
+
+        drawStack(-1); // Left
+        drawStack(1);  // Right
+    }
+}
+
+// --- src/game/Shop.js ---
+class Shop {
+    constructor(game) {
+        this.game = game;
+
+        this.items = [
+            { id: 1, name: "5kg Plates", cost: 100, weight: 5, type: 'weight' },   // Adds 5kg PER SIDE (Total +10)
+            { id: 2, name: "15kg Plates", cost: 250, weight: 15, type: 'weight' }, // Discounted
+            { id: 3, name: "25kg Plates", cost: 400, weight: 25, type: 'weight' }, // Discounted
+            { id: 99, name: "Steroids (5m)", cost: 2000, type: 'consumable', dur: 300 }
+        ];
+
+        this.message = "";
+        this.messageTimer = 0;
+    }
+
+    update() {
+        if (this.messageTimer > 0) this.messageTimer--;
+    }
+
+    buyItem(index) {
+        const item = this.items[index];
+        if (!item) return;
+
+        // Consumable Logic
+        if (item.type === 'consumable') {
+            if (this.game.stats.money >= item.cost) {
+                this.game.stats.money -= item.cost;
+                this.game.stats.activateSteroids(item.dur);
+                this.showMessage("ROIDS ACTIVE!");
+            } else {
+                this.showMessage("Need Cash!");
+            }
+            return;
+        }
+
+        // Weight Logic
+        if (item.type === 'weight') {
+            const success = this.game.stats.buyWeight(item.weight, item.cost);
+            if (success) {
+                this.showMessage("WEIGHT ADDED!");
+            } else {
+                this.showMessage("Need more Cash!");
+            }
+        }
+    }
+
+    showMessage(msg) {
+        this.message = msg;
+        this.messageTimer = 100;
+    }
+
+    drawShopBackground(ctx, w, h) {
+        // Dark base
+        ctx.fillStyle = '#0a050a';
+        ctx.fillRect(0, 0, w, h);
+
+        // Neon Vertical Stripes (Side "Shelves")
+        ctx.strokeStyle = '#330033';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 5; i++) {
+            const lx = 40 + i * 20;
+            const rx = w - 40 - i * 20;
+            ctx.strokeRect(lx, 0, 5, h);
+            ctx.strokeRect(rx, 0, 5, h);
+        }
+
+        // Scrolling "Products" (Background noise)
+        const time = Date.now() / 1000;
+        ctx.fillStyle = '#150515';
+        for (let i = 0; i < 15; i++) {
+            const x = (Math.sin(i * 123) * 0.5 + 0.5) * w;
+            const y = ((i * 100 + time * 50) % (h + 100)) - 100;
+            ctx.fillRect(x, y, 40, 60);
+        }
+
+        // Scanning Laser
+        const laserY = (Math.sin(time * 2) * 0.5 + 0.5) * h;
+        ctx.strokeStyle = 'rgba(255, 0, 255, 0.3)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, laserY);
+        ctx.lineTo(w, laserY);
+        ctx.stroke();
+
+        // Laser Glow
+        const laserGrad = ctx.createLinearGradient(0, laserY - 10, 0, laserY + 10);
+        laserGrad.addColorStop(0, 'transparent');
+        laserGrad.addColorStop(0.5, 'rgba(255, 0, 255, 0.1)');
+        laserGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = laserGrad;
+        ctx.fillRect(0, laserY - 10, w, 20);
+
+        // Center Panel Glow
+        const glow = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 1.5);
+        glow.addColorStop(0, 'rgba(50, 0, 50, 0.5)');
+        glow.addColorStop(1, 'transparent');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, w, h);
+    }
+
+    draw(ctx) {
+        const w = this.game.width;
+        const h = this.game.height;
+        const cx = w / 2;
+
+        this.drawShopBackground(ctx, w, h);
+
+        ctx.fillStyle = '#00ff00';
+        ctx.font = '30px "Press Start 2P"';
+        ctx.textAlign = 'center';
+        ctx.fillText("SHOP", cx, 60);
+
+        ctx.font = '16px "Press Start 2P"';
+        ctx.fillStyle = '#00ffff';
+        ctx.fillText(`MONEY: $${this.game.stats.money}`, cx, 100);
+        ctx.fillStyle = '#ff00ff';
+        ctx.font = '12px "Press Start 2P"';
+        ctx.fillText(`Total Weight: ${this.game.stats.getTotalWeight()}kg`, cx, 120);
+
+        // List Items
+        let y = 180;
+        ctx.font = '16px "Press Start 2P"';
+
+        this.items.forEach((item, i) => {
+            ctx.fillStyle = '#fff';
+            ctx.textAlign = 'left';
+            ctx.fillText(`${i + 1}. ${item.name}`, cx - 200, y);
+
+            ctx.textAlign = 'right';
+            ctx.fillText(`$${item.cost}`, cx + 200, y);
+
+            y += 50;
+        });
+
+        ctx.textAlign = 'center';
+        if (this.messageTimer > 0) {
+            ctx.fillStyle = '#ff00ff';
+            ctx.fillText(this.message, cx, h - 100);
+        }
+
+        ctx.fillStyle = '#00ffff';
+        ctx.fillText("Press 1-4 to Buy", cx, h - 50);
+        ctx.fillText("Press ESC to Exit", cx, h - 30);
+    }
+}
+
+// --- src/game/Arenas.js ---
+class Arenas {
+    constructor(game) {
+        this.game = game;
+        this.tiers = [
+            { id: 'GREEN', name: "THE GREEN", dist: 0, color: '#2E8B57' },
+            { id: 'DESERT', name: "THE DESERT", dist: 50, color: '#DAA520' },
+            { id: 'STADIUM', name: "SUNSET STADIUM", dist: 100, color: '#FF4500' },
+            { id: 'CITY', name: "NIGHT CITY", dist: 150, color: '#4B0082' },
+            { id: 'VOLCANO', name: "VOLCANO RIDGE", dist: 250, color: '#FF0000' },
+            { id: 'ATLANTIS', name: "ATLANTIS", dist: 400, color: '#006994' },
+            { id: 'SPACE', name: "ORBIT STATION", dist: 600, color: '#000033' },
+            { id: 'MOON', name: "THE MOON", dist: 800, color: '#888888' },
+            { id: 'VALHALLA', name: "VALHALLA", dist: 1000, color: '#FFD700' }
+        ];
+        this.previewTier = null;
+    }
+
+    update() {
+        if (this.game.input.keys['Escape']) {
+            if (this.previewTier) {
+                this.previewTier = null;
+                // Re-enable Escape check after a small delay to prevent double-return? 
+                // Actually Input.js probably handles it ok.
+            } else {
+                this.game.returnToMenu();
+            }
+        }
+    }
+
+    handleMouse(x, y) {
+        if (this.previewTier) {
+            this.previewTier = null;
+            return;
+        }
+
+        const cx = this.game.width / 2;
+        const startY = 140;
+        const spacing = 35;
+        const currentScore = this.game.highScore;
+
+        this.tiers.forEach((tier, i) => {
+            const ty = startY + (i * spacing);
+            const isUnlocked = currentScore >= tier.dist;
+
+            if (isUnlocked && x > cx - 250 && x < cx + 250 && y > ty - 25 && y < ty + 5) {
+                this.previewTier = tier.id;
+            }
+        });
+    }
+
+    drawArenasBackground(ctx, w, h) {
+        // Deep space base
+        ctx.fillStyle = '#050010';
+        ctx.fillRect(0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = h / 2;
+        const time = Date.now() / 1000;
+
+        // Digital Grid (Perspective)
+        ctx.strokeStyle = '#111144';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 20; i++) {
+            const x = (w / 20) * i;
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+            ctx.stroke();
+
+            const y = (h / 20) * i;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+        }
+
+        // World Projection (Dotted Circles / Radar)
+        ctx.strokeStyle = '#222266';
+        ctx.setLineDash([5, 15]);
+        for (let i = 0; i < 5; i++) {
+            const radius = (i * 150 + time * 100) % 750;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        ctx.setLineDash([]);
+
+        // Flying "Data" Blocks
+        ctx.fillStyle = '#111133';
+        for (let i = 0; i < 30; i++) {
+            const dx = (Math.cos(i * 0.7) * 0.5 + 0.5) * w;
+            const dy = ((i * 50 + time * 120) % (h + 100)) - 100;
+            ctx.fillRect(dx, dy, 2, 8);
+        }
+
+        // Radar Pulse (Single bright ring)
+        const pulse = (time * 0.8) % 1;
+        ctx.strokeStyle = `rgba(0, 255, 255, ${1 - pulse})`;
+        ctx.beginPath();
+        ctx.arc(cx, cy, pulse * h, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Scanning Line
+        const scanY = (time * 150) % h;
+        ctx.fillStyle = 'rgba(0, 255, 255, 0.05)';
+        ctx.fillRect(0, scanY, w, 2);
+    }
+
+    draw(ctx) {
+        if (this.previewTier) {
+            this.game.drawBackground(ctx, this.previewTier);
+
+            // Overlay text
+            ctx.textAlign = 'center';
+            ctx.font = '20px "Press Start 2P"';
+            ctx.fillStyle = '#fff';
+            // Black box for readability
+            ctx.fillStyle = 'rgba(0,0,0,0.5)';
+            ctx.fillRect(0, 50, this.game.width, 60);
+
+            ctx.fillStyle = '#fff';
+            ctx.fillText(`PREVIEWING: ${this.previewTier}`, this.game.width / 2, 90);
+            ctx.font = '10px "Press Start 2P"';
+            ctx.fillText("CLICK OR ESC TO GO BACK", this.game.width / 2, 130);
+            return;
+        }
+
+        const w = this.game.width;
+        const h = this.game.height;
+        const cx = w / 2;
+
+        this.drawArenasBackground(ctx, w, h);
+
+        // Header
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ff00ff';
+        ctx.font = '30px "Press Start 2P"';
+        ctx.fillText("WORLD TOUR", cx, 60);
+
+        ctx.font = '12px "Press Start 2P"';
+        ctx.fillStyle = '#fff';
+        ctx.fillText("CLICK ON ARENA TO PREVIEW", cx, 90);
+        ctx.font = '10px "Press Start 2P"';
+        ctx.fillText("ESC TO RETURN", cx, 110);
+
+        // List
+        const startY = 140;
+        const spacing = 35;
+        const currentScore = this.game.highScore;
+
+        this.tiers.forEach((tier, i) => {
+            const y = startY + (i * spacing);
+            const isUnlocked = currentScore >= tier.dist;
+
+            // Tier Box
+            ctx.strokeStyle = isUnlocked ? '#00ff00' : '#444';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(cx - 250, y - 25, 500, 30);
+
+            // Name (Left)
+            ctx.textAlign = 'left';
+            ctx.fillStyle = isUnlocked ? tier.color : '#444';
+            ctx.font = '14px "Press Start 2P"';
+            ctx.fillText(tier.name, cx - 240, y - 5);
+
+            // Distance (Center-ish)
+            ctx.textAlign = 'right';
+            ctx.fillStyle = isUnlocked ? '#fff' : '#444';
+            ctx.font = '12px "Press Start 2P"';
+            ctx.fillText(`${tier.dist}m`, cx + 80, y - 5);
+
+            // Status (Right)
+            ctx.textAlign = 'right';
+            ctx.fillStyle = isUnlocked ? '#00ff00' : '#444';
+            ctx.font = '12px "Press Start 2P"';
+            ctx.fillText(isUnlocked ? "UNLOCKED" : "LOCKED", cx + 240, y - 5);
+        });
+    }
+}
+
+
+// --- src/game/Sound.js ---
+class Sound {
+    constructor() {
+        this.ctx = null;
+        this.isPlaying = false;
+        this.nodes = [];
+        this.sequenceTimer = null;
+        this.tempo = 115;
+        this.currentBeat = 0;
+        this.musicMode = 'NONE'; // 'MENU' or 'GYM'
+
+        this.musicEnabled = true;
+        this.sfxEnabled = true;
+    }
+
+    init() {
+        if (!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+    }
+
+    toggleMusic() {
+        this.musicEnabled = !this.musicEnabled;
+        if (!this.musicEnabled) this.stopMusic();
+        return this.musicEnabled;
+    }
+
+    toggleSFX() {
+        this.sfxEnabled = !this.sfxEnabled;
+        return this.sfxEnabled;
+    }
+
+    startMenuMusic() {
+        if (!this.musicEnabled) return;
+        this.init();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        if (this.isPlaying && this.musicMode === 'MENU') return;
+        this.stopMusic();
+
+        this.musicMode = 'MENU';
+        this.tempo = 115;
+        this.isPlaying = true;
+        this.currentBeat = 0;
+        this.scheduleEvents();
+    }
+
+    startGymMusic() {
+        if (!this.musicEnabled) return;
+        this.init();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        if (this.isPlaying && this.musicMode === 'GYM') return;
+        this.stopMusic();
+
+        this.musicMode = 'GYM';
+        this.tempo = 140;
+        this.isPlaying = true;
+        this.currentBeat = 0;
+        this.scheduleEvents();
+    }
+
+    scheduleEvents() {
+        if (!this.isPlaying) return;
+
+        const beatDuration = 60 / this.tempo;
+        const now = this.ctx.currentTime;
+
+        if (this.musicMode === 'GYM') {
+            // --- TECHNO PATTERN ---
+            this.playKick(now);
+            this.playBass(now + (beatDuration / 2));
+            this.playHat(now + (beatDuration / 2));
+            if (Math.random() < 0.2) {
+                const delay = (Math.random() < 0.5) ? 0 : (beatDuration / 2);
+                this.playStab(now + delay);
+            }
+        } else if (this.musicMode === 'MENU') {
+            // --- 80s ROCK PATTERN ---
+            const b = this.currentBeat % 8;
+
+            // Kick on 0, 4 (and 2.5/3.5 for "rock" feel?)
+            if (b === 0 || b === 4) this.playKick(now);
+            if (b === 3 || b === 7) this.playKick(now - (beatDuration * 0.25)); // slight syncopation
+
+            // Snare on 2, 6
+            if (b === 2 || b === 6) this.playSnare(now);
+
+            // Constant Hat
+            this.playHat(now);
+
+            // Simple Bass/Lead Motif (A minor feel)
+            // Progress: A, G, F, G (2 beats each)
+            const notes = [
+                220.00, 220.00, // A
+                196.00, 196.00, // G
+                174.61, 174.61, // F
+                196.00, 196.00  // G
+            ];
+            this.playLead(now, notes[b]);
+        }
+
+        this.currentBeat++;
+        this.sequenceTimer = setTimeout(() => {
+            this.scheduleEvents();
+        }, beatDuration * 1000);
+    }
+
+    playKick(time) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.frequency.setValueAtTime(150, time);
+        osc.frequency.exponentialRampToValueAtTime(50, time + 0.1);
+
+        gain.gain.setValueAtTime(1, time);
+        gain.gain.exponentialRampToValueAtTime(0.01, time + 0.1);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(time);
+        osc.stop(time + 0.1);
+    }
+
+    playSnare(time) {
+        const noise = this.ctx.createBufferSource();
+        // Use a short white noise burst
+        const bufferSize = this.ctx.sampleRate * 0.1;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        noise.buffer = buffer;
+
+        const osc = this.ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(180, time);
+
+        const nGain = this.ctx.createGain();
+        nGain.gain.setValueAtTime(0.3, time);
+        nGain.gain.exponentialRampToValueAtTime(0.01, time + 0.1);
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.value = 1000;
+
+        noise.connect(filter);
+        filter.connect(nGain);
+        osc.connect(nGain);
+        nGain.connect(this.ctx.destination);
+
+        noise.start(time);
+        osc.start(time);
+        osc.stop(time + 0.1);
+    }
+
+    playLead(time, freq) {
+        if (!freq) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, time);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(2000, time);
+        filter.frequency.exponentialRampToValueAtTime(500, time + 0.2);
+
+        gain.gain.setValueAtTime(0.15, time);
+        gain.gain.exponentialRampToValueAtTime(0.01, time + 0.3);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(time);
+        osc.stop(time + 0.3);
+    }
+
+    playBass(time) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(65, time); // Low C
+
+        // Sidechain envelope (ducking start, rise later)
+        // Actually simple offbeat bass:
+        gain.gain.setValueAtTime(0, time);
+        gain.gain.linearRampToValueAtTime(0.4, time + 0.05);
+        gain.gain.linearRampToValueAtTime(0, time + 0.2);
+
+        // Filter
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 400;
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(time);
+        osc.stop(time + 0.25);
+    }
+
+    playHat(time) {
+        // White noise buffer
+        const bufferSize = this.ctx.sampleRate * 0.1; // 0.1s
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.value = 5000;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.2, time);
+        gain.gain.exponentialRampToValueAtTime(0.01, time + 0.05);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        noise.start(time);
+    }
+
+    playStab(time) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'square';
+        // Random heavy chord note? Just a dissonance.
+        osc.frequency.value = 300 + (Math.random() * 200);
+
+        gain.gain.setValueAtTime(0.1, time);
+        gain.gain.exponentialRampToValueAtTime(0.01, time + 0.1);
+
+        // Reverb-ish tail? Just slight long release
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(time);
+        osc.stop(time + 0.15);
+    }
+
+    playGrunt() {
+        if (!this.ctx) return;
+        const time = this.ctx.currentTime;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+
+        // Vocal-ish wave
+        osc.type = 'sawtooth';
+
+        // Pitch drop (Grunt) - 150Hz -> 80Hz
+        osc.frequency.setValueAtTime(150, time);
+        osc.frequency.exponentialRampToValueAtTime(80, time + 0.3);
+
+        // Filter "Wah" (Vowel shape)
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(300, time);
+        filter.frequency.linearRampToValueAtTime(800, time + 0.1); // Open
+        filter.frequency.linearRampToValueAtTime(300, time + 0.3); // Close
+
+        // Volume
+        gain.gain.setValueAtTime(0, time);
+        gain.gain.linearRampToValueAtTime(0.3, time + 0.05);
+        gain.gain.linearRampToValueAtTime(0, time + 0.4);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(time);
+        osc.stop(time + 0.5);
+    }
+
+    playCheer() {
+        if (!this.ctx || !this.sfxEnabled) return;
+        const time = this.ctx.currentTime;
+
+        // High pitched "Yay" chord
+        const freqs = [523.25, 659.25, 783.99]; // C Major high
+
+        freqs.forEach((f, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = i === 1 ? 'square' : 'sawtooth'; // Mix types
+            osc.frequency.setValueAtTime(f, time);
+            // Slight pitch slide up for excitement
+            osc.frequency.linearRampToValueAtTime(f + 20, time + 0.3);
+
+            gain.gain.setValueAtTime(0, time);
+            gain.gain.linearRampToValueAtTime(0.1, time + 0.05);
+            gain.gain.linearRampToValueAtTime(0, time + 0.4);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.start(time);
+            osc.stop(time + 0.5);
+        });
+
+        // Noise for "Crowd" texture
+        const bufferSize = this.ctx.sampleRate * 0.5;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * 0.5;
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const nGain = this.ctx.createGain();
+        const nFilter = this.ctx.createBiquadFilter();
+
+        nFilter.type = 'bandpass';
+        nFilter.frequency.value = 1000;
+
+        nGain.gain.setValueAtTime(0, time);
+        nGain.gain.linearRampToValueAtTime(0.15, time + 0.1);
+        nGain.gain.linearRampToValueAtTime(0, time + 0.5);
+
+        noise.connect(nFilter);
+        nFilter.connect(nGain);
+        nGain.connect(this.ctx.destination);
+        noise.start(time);
+    }
+
+    stopMusic() {
+        this.isPlaying = false;
+        clearTimeout(this.sequenceTimer);
+        // Clean nodes not needed as they are one-shots with strict stop times
+    }
+}
+
+// --- src/game/Game.js ---
+// Imports removed for local file execution
+
+class Game {
+    constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+
+        this.input = new Input();
+        this.physics = new Physics();
+        this.stats = new Stats();
+
+        this.player = new Player(this.height);
+        this.spear = null; // Created on throw
+
+        this.gym = new Gym(this);
+        this.shop = new Shop(this);
+        this.arenas = new Arenas(this);
+        this.sound = new Sound();
+
+        // Game Constants
+        this.FOUL_LINE_X = 600; // The line you must not cross
+
+        // Game State
+        this.scene = 'MENU'; // MENU, GYM, GAME, SHOP
+        this.cameraX = 0;
+        this.state = 'RUNNING'; // GAME Sub-state: RUNNING, CHARGING, FLYING, ENDED
+        this.score = 0;
+        this.highScore = 0;
+
+        // Throwing Mechanics
+        this.throwAngle = 0;
+        this.angleSpeed = 2; // Speed of the meter needle
+        this.angleDirection = 1; // 1 for up, -1 for down
+
+        // Input Bindings
+        this.setupInputs();
+
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+
+        this.player.hasSpear = true;
+
+        this.hideGameUI();
+    }
+
+    setupInputs() {
+        this.input.onRunStep = () => {
+            if (this.scene === 'GAME' && this.state === 'RUNNING') {
+                this.player.accelerate();
+            }
+        };
+
+        this.input.onSpaceDown = () => {
+            if (this.scene === 'GAME') this.startCharging();
+        };
+
+        this.input.onSpaceUp = () => {
+            if (this.scene === 'GAME') this.releaseThrow();
+        };
+
+        // Handle Menu/Global Keys
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'm' || e.key === 'M') this.toggleMusic();
+            if (e.key === 'n' || e.key === 'N') this.toggleSFX();
+
+            if (this.scene === 'MENU') {
+                if (e.key === '1') this.startGame();
+                if (e.key === '2') this.enterGym();
+                if (e.key === '3') this.enterShop();
+                if (e.key === '4') this.enterArenas();
+            } else if (this.scene === 'GYM') {
+                if (e.key === 'Escape') this.returnToMenu();
+                if (e.key === 'p' || e.key === 'P') {
+                    this.stats.devMode = !this.stats.devMode;
+                }
+            } else if (this.scene === 'SHOP') {
+                if (e.key === 'Escape') this.returnToMenu();
+                if (['1', '2', '3', '4'].includes(e.key)) {
+                    this.shop.buyItem(parseInt(e.key) - 1);
+                }
+            } else if (this.scene === 'GAME') {
+                if (e.key === 'Escape') this.returnToMenu();
+            } else if (this.scene === 'ARENAS') {
+                if (e.key === 'Escape') this.returnToMenu();
+            }
+        });
+
+        window.addEventListener('mousedown', (e) => {
+            const rect = this.canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            if (this.scene === 'MENU') {
+                const cx = this.width / 2;
+                const cy = this.height / 2;
+                if (x > cx - 200 && x < cx + 200) {
+                    if (y > cy - 30 && y < cy + 10) this.startGame();
+                    if (y > cy + 20 && y < cy + 60) this.enterGym();
+                    if (y > cy + 70 && y < cy + 110) this.enterShop();
+                    if (y > cy + 120 && y < cy + 160) this.enterArenas();
+                }
+            } else if (this.scene === 'ARENAS') {
+                this.arenas.handleMouse(x, y);
+            }
+        });
+    }
+
+    resize() {
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.canvas.width = this.width;
+        this.canvas.height = this.height;
+        this.physics.groundLevel = this.height - 40;
+        // Only update player Y if in Game scene to avoid messing up Gym visual if we reused player (we don't atm)
+        this.player.y = this.height - 120;
+    }
+
+    start() {
+        this.gameLoop();
+    }
+
+    // --- SCENE SWITCHING ---
+
+    startGame() {
+        this.scene = 'GAME';
+        this.reset();
+        this.showGameUI();
+        this.sound.stopMusic();
+    }
+
+    enterGym() {
+        this.scene = 'GYM';
+        this.hideGameUI();
+        this.sound.startGymMusic();
+    }
+
+    enterShop() {
+        this.scene = 'SHOP';
+        this.hideGameUI();
+        this.sound.startMenuMusic();
+    }
+
+    enterArenas() {
+        this.scene = 'ARENAS';
+        this.cameraX = 0;
+        this.hideGameUI();
+        this.sound.startMenuMusic();
+    }
+
+    returnToMenu() {
+        this.scene = 'MENU';
+        this.hideGameUI();
+        this.sound.startMenuMusic();
+    }
+
+    showGameUI() {
+        document.getElementById('ui-layer').style.display = 'block';
+    }
+
+    hideGameUI() {
+        document.getElementById('ui-layer').style.display = 'none';
+        const board = document.getElementById('controls-hint');
+        if (board) board.innerHTML = '';
+    }
+
+    toggleMusic() {
+        const enabled = this.sound.toggleMusic();
+        if (enabled) {
+            if (this.scene === 'GYM') this.sound.startGymMusic();
+            else if (['MENU', 'SHOP', 'ARENAS'].includes(this.scene)) this.sound.startMenuMusic();
+        }
+    }
+
+    toggleSFX() {
+        this.sound.toggleSFX();
+    }
+
+    // --- GAME LOGIC ---
+
+    startCharging() {
+        if (this.state !== 'RUNNING') return;
+
+        // Prevent charging if already past line
+        if (this.player.x > this.FOUL_LINE_X) {
+            this.foul('Ã–vertramp!');
+            return;
+        }
+
+        this.state = 'CHARGING';
+        this.throwAngle = 0;
+        this.angleDirection = 1;
+
+        this.updateUIHint('HÃ¥ll SPACE fÃ¶r vinkel', 'SlÃ¤pp fÃ¶r att kasta!');
+    }
+
+    releaseThrow() {
+        if (this.state !== 'CHARGING') return;
+
+        // Verify foul line again (since player slides while charging)
+        if (this.player.x > this.FOUL_LINE_X) {
+            this.foul('Ã–vertramp!!');
+            return;
+        }
+
+        // Launch Spear!
+        this.state = 'FLYING';
+        this.player.hasSpear = false;
+
+        // Calculate throw parameters
+        const radAngle = -(this.throwAngle * (Math.PI / 180));
+
+        // POWER CALCULATION: Speed + Strength Multiplier
+        // Base throw + (Speed * Multiplier)
+        const strengthMult = this.stats.getPowerMultiplier();
+        const throwPower = 10 + (this.player.speed * 1.5 * strengthMult);
+
+        // Create spear at player hand position
+        this.spear = new Spear(this.player.x + 20, this.player.y + 40);
+        this.spear.vx = Math.cos(radAngle) * throwPower;
+        this.spear.vy = Math.sin(radAngle) * throwPower;
+        this.spear.rotation = radAngle;
+
+        this.updateUIHint(`Vinkel: ${Math.floor(this.throwAngle)}Â°`, 'Flyger...');
+    }
+
+    foul(reason) {
+        this.state = 'ENDED';
+        this.player.speed = 0; // Stop player
+        this.updateUIHint(reason, 'Klicka fÃ¶r att fÃ¶rsÃ¶ka igen');
+        this.setupReset();
+    }
+
+    reset() {
+        this.state = 'RUNNING';
+        this.player.x = 50;
+        this.player.speed = 0;
+        this.player.hasSpear = true;
+        this.player.legAngle = 0;
+        this.spear = null;
+        this.cameraX = 0;
+        this.updateUIHint('Tryck A och D snabbt fÃ¶r att springa!', 'Tryck SPACE fÃ¶r att kasta');
+    }
+
+    setupReset() {
+        setTimeout(() => {
+            const resetHandler = () => {
+                if (this.scene !== 'GAME') return; // Ignore if left scene
+                this.reset();
+                window.removeEventListener('click', resetHandler);
+                window.removeEventListener('keydown', keyHandler);
+            };
+            // Also allow Space to restart
+            const keyHandler = (e) => {
+                if (this.scene !== 'GAME') return;
+                if (e.code === 'Space') {
+                    resetHandler();
+                }
+            }
+
+            window.addEventListener('click', resetHandler);
+            window.addEventListener('keydown', keyHandler);
+        }, 500);
+    }
+
+    updateUIHint(main, sub) {
+        const board = document.getElementById('controls-hint');
+        if (board) board.innerHTML = `<strong>${main}</strong><br>${sub}`;
+    }
+
+    update() {
+        if (this.scene === 'MENU') {
+            // Menu update? nothing really
+        } else if (this.scene === 'GYM') {
+            this.gym.update();
+        } else if (this.scene === 'SHOP') {
+            this.shop.update();
+        } else if (this.scene === 'ARENAS') {
+            this.arenas.update();
+        } else if (this.scene === 'GAME') {
+            this.updateGame();
+        }
+    }
+
+    updateGame() {
+        if (this.state === 'RUNNING') {
+            this.player.update();
+            this.cameraX = Math.max(0, this.player.x - 200);
+            if (this.player.x > this.FOUL_LINE_X + 50) this.foul('Du sprang fÃ¶r lÃ¥ngt!');
+
+            // Update Power Meter
+            const powerPercent = Math.min(100, (this.player.speed / this.player.maxSpeed) * 100);
+            const bar = document.getElementById('power-bar');
+            if (bar) bar.style.width = `${powerPercent}%`;
+        }
+        else if (this.state === 'CHARGING') {
+            // Player slides with friction (no new speed)
+            this.player.update();
+            this.cameraX = Math.max(0, this.player.x - 200);
+
+            // Check foul while sliding
+            if (this.player.x > this.FOUL_LINE_X) this.foul('Ã–vertramp under sikte!');
+
+            // Angle Oscillator (0 to 90)
+            this.throwAngle += this.angleSpeed * this.angleDirection;
+            if (this.throwAngle >= 90) {
+                this.throwAngle = 90;
+                this.angleDirection = -1;
+            } else if (this.throwAngle <= 0) {
+                this.throwAngle = 0;
+                this.angleDirection = 1;
+            }
+        }
+        else if (this.state === 'FLYING') {
+            // Player friction continues (slide to stop)
+            this.player.update();
+
+            // Physics update
+            if (this.spear) {
+                this.physics.update(this.spear);
+
+                // Camera follows spear
+                // Smooth camera transition? For now, raw follow
+                this.cameraX = this.spear.x - this.width / 3;
+
+                // UI Score
+                const distance = Math.max(0, ((this.spear.x - this.FOUL_LINE_X) / 10).toFixed(2));
+                document.getElementById('score').textContent = distance;
+
+                // Stop if landed
+                if (this.spear.isLanded) {
+                    this.state = 'ENDED';
+                    if (parseFloat(distance) > 0 && parseFloat(distance) > this.highScore) {
+                        this.highScore = distance;
+                        document.getElementById('high-score').textContent = this.highScore;
+                    }
+
+                    let msg = `LÃ¤ngd: ${distance}m`;
+
+                    // REWARD LOGIC
+                    let reward = 0;
+                    const d = parseFloat(distance);
+                    if (d > 100) reward = 500;
+                    else if (d > 80) reward = 200;
+                    else if (d > 60) reward = 100;
+                    else if (d > 40) reward = 50;
+
+                    if (reward > 0) {
+                        this.stats.addMoney(reward);
+                        msg += `<br><span style="color:#00ff00">+$${reward}</span>`;
+                    } else if (d <= 0) {
+                        msg = "Ogiltigt kast (fÃ¶r kort)!";
+                    }
+
+                    this.updateUIHint(msg, 'Klicka fÃ¶r att spela igen');
+                    this.setupReset();
+                }
+            }
+        }
+    }
+
+    draw() {
+        // Clear global
+        this.ctx.fillStyle = '#050510';
+        this.ctx.fillRect(0, 0, this.width, this.height);
+
+        if (this.scene === 'MENU') {
+            this.drawMenu();
+        } else if (this.scene === 'GYM') {
+            this.gym.draw(this.ctx);
+        } else if (this.scene === 'SHOP') {
+            this.shop.draw(this.ctx);
+        } else if (this.scene === 'ARENAS') {
+            this.arenas.draw(this.ctx);
+        } else if (this.scene === 'GAME') {
+            this.drawGame();
+        }
+    }
+
+    drawMenuBackground() {
+        const ctx = this.ctx;
+        const w = this.width;
+        const h = this.height;
+
+        // 1. Deep Space Gradient
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+        skyGrad.addColorStop(0, '#050510');
+        skyGrad.addColorStop(1, '#200020');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // 2. Stars
+        ctx.fillStyle = '#fff';
+        for (let i = 0; i < 50; i++) {
+            const x = (Math.sin(i * 123.45) * 0.5 + 0.5) * w;
+            const y = (Math.cos(i * 456.78) * 0.5 + 0.5) * h;
+            const size = (Math.sin(Date.now() / 500 + i) * 0.5 + 0.5) * 2;
+            ctx.fillRect(x, y, size, size);
+        }
+
+        // 3. Cyber Sun (Retro Outline/Glow)
+        const sunX = w / 2;
+        const sunY = h / 2 - 50;
+        const sunR = 150;
+        const sunGrad = ctx.createLinearGradient(0, sunY - sunR, 0, sunY + sunR);
+        sunGrad.addColorStop(0, '#ffcc00'); // Yellow
+        sunGrad.addColorStop(1, '#ff0066'); // Pink/Red
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = sunGrad;
+        ctx.fillRect(sunX - sunR, sunY - sunR, sunR * 2, sunR * 2);
+
+        // Scanlines in Sun (Alpha strips)
+        ctx.fillStyle = '#050510';
+        for (let i = 0; i < sunR * 2; i += 12) {
+            const lineH = Math.min(6, (i / (sunR * 2)) * 12);
+            ctx.fillRect(sunX - sunR, sunY - sunR + i, sunR * 2, lineH);
+        }
+        ctx.restore();
+
+        // 4. Scrolling Grid (Bottom)
+        ctx.save();
+        const gridY = h / 2 + 100;
+        ctx.strokeStyle = '#ff00ff';
+        ctx.lineWidth = 2;
+
+        // Horizontal lines with perspective / movement
+        const time = (Date.now() / 2000) % 1;
+        for (let i = 0; i < 15; i++) {
+            const ly = gridY + (Math.pow((i + time) / 15, 2) * (h - gridY));
+            ctx.globalAlpha = i / 15;
+            ctx.beginPath();
+            ctx.moveTo(0, ly);
+            ctx.lineTo(w, ly);
+            ctx.stroke();
+        }
+
+        // Vertical perspective lines
+        ctx.globalAlpha = 0.5;
+        for (let i = -w; i < w * 2; i += 100) {
+            ctx.beginPath();
+            ctx.moveTo(w / 2, gridY);
+            ctx.lineTo(i, h);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    drawMenu() {
+        this.drawMenuBackground();
+        const cx = this.width / 2;
+        const cy = this.height / 2;
+
+        this.ctx.shadowBlur = 15;
+        this.ctx.shadowColor = '#ff00ff';
+        this.ctx.fillStyle = '#ff00ff';
+        this.ctx.font = '40px "Press Start 2P"';
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText("SPEAR THROWER 80s", cx, cy - 100);
+        this.ctx.shadowBlur = 0;
+
+        this.ctx.fillStyle = '#00ffff';
+        this.ctx.font = '20px "Press Start 2P"';
+
+        this.ctx.fillText("1. PLAY GAME", cx, cy);
+        this.ctx.fillText("2. GO TO GYM", cx, cy + 50);
+        this.ctx.fillText("3. SHOP", cx, cy + 100);
+        this.ctx.fillText("4. ARENAS", cx, cy + 150);
+
+        this.ctx.fillStyle = this.sound.musicEnabled ? '#00ff00' : '#ff0000';
+        this.ctx.fillText(`M. TOGGLE MUSIC [${this.sound.musicEnabled ? 'ON' : 'OFF'}]`, cx, cy + 200);
+
+        this.ctx.fillStyle = this.sound.sfxEnabled ? '#00ff00' : '#ff0000';
+        this.ctx.fillText(`N. TOGGLE SFX   [${this.sound.sfxEnabled ? 'ON' : 'OFF'}]`, cx, cy + 250);
+
+        this.ctx.fillStyle = '#ffff00';
+        this.ctx.font = '12px "Press Start 2P"';
+        this.ctx.fillText(`Strength: ${this.stats.strength} | Money: $${this.stats.money}`, cx, cy + 300);
+    }
+
+    drawGame() {
+        // --- PARALLAX BACKGROUND ---
+        this.ctx.save();
+        this.drawBackground(this.ctx);
+        this.ctx.restore();
+
+        this.ctx.save();
+        this.ctx.translate(-this.cameraX, 0);
+
+        // --- WORLD RENDER ---
+
+        // Horizon Line
+        this.ctx.strokeStyle = '#ff00ff';
+        this.ctx.lineWidth = 2;
+        this.ctx.beginPath();
+        this.ctx.moveTo(0, this.height - 40);
+        this.ctx.lineTo(Math.max(this.width + this.cameraX, 5000), this.height - 40);
+        this.ctx.stroke();
+
+        // Grid Effect for Ground
+        this.ctx.fillStyle = 'rgba(20, 20, 40, 0.8)';
+        this.ctx.fillRect(0, this.height - 40, Math.max(this.width + this.cameraX, 5000), 40);
+
+        // Vertical Grid Lines
+        this.ctx.strokeStyle = 'rgba(255, 0, 255, 0.2)';
+        this.ctx.lineWidth = 1;
+        const startGrid = Math.floor(this.cameraX / 50) * 50;
+        const endGrid = startGrid + this.width + 100;
+        for (let gx = startGrid; gx < endGrid; gx += 50) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(gx, this.height - 40);
+            this.ctx.lineTo(gx - (gx - this.cameraX - this.width / 2) * 0.5, this.height);
+            this.ctx.lineTo(gx, this.height);
+            this.ctx.stroke();
+        }
+
+
+        // Measurement lines (Field)
+        this.ctx.fillStyle = '#00ffff';
+        this.ctx.font = '10px "Press Start 2P"';
+        const startX = Math.floor(this.cameraX / 100) * 100;
+        const endX = startX + this.width + 100;
+
+        for (let i = startX; i < endX; i += 100) {
+            if (i < this.FOUL_LINE_X) continue;
+
+            // Draw measure mark
+            this.ctx.fillRect(i, this.height - 40, 2, 10);
+            const meters = (i - this.FOUL_LINE_X) / 10;
+
+            if (meters % 50 === 0 && meters > 0) {
+                this.ctx.fillStyle = '#ffff00';
+                this.ctx.fillText(`${meters}m`, i + 5, this.height - 20);
+                this.ctx.fillStyle = '#00ffff';
+            } else if (meters > 0) {
+                this.ctx.globalAlpha = 0.5;
+                this.ctx.fillText(`${meters}m`, i + 5, this.height - 35);
+                this.ctx.globalAlpha = 1.0;
+            }
+        }
+
+        // Foul Line
+        this.ctx.fillStyle = '#ff0000';
+        this.ctx.fillRect(this.FOUL_LINE_X, this.height - 45, 4, 45); // Thinner neon line
+        this.ctx.shadowBlur = 10;
+        this.ctx.shadowColor = '#ff0000';
+        this.ctx.fillRect(this.FOUL_LINE_X - 2, this.height - 45, 8, 45); // Glow
+        this.ctx.shadowBlur = 0;
+
+        this.ctx.font = '12px "Press Start 2P"';
+        this.ctx.font = '12px "Press Start 2P"';
+        this.ctx.fillText("LINE", this.FOUL_LINE_X - 20, this.height - 55);
+
+        // Draw Arena Cheerleaders (Behind player)
+        this.drawArenaCheerleaders();
+
+        // Player
+        this.player.draw(this.ctx, this.stats.strength);
+
+        // Spear (if flying or landed)
+        if (this.spear) {
+            this.spear.draw(this.ctx);
+        }
+
+        // Draw Angle Meter (Only when CHARGING)
+        if (this.state === 'CHARGING') {
+            this.ctx.save();
+            this.ctx.translate(this.player.x + 50, this.player.y - 50); // Position above player
+
+            // Background Arc
+            this.ctx.beginPath();
+            this.ctx.arc(0, 0, 40, -Math.PI / 2, 0); // Quarter circle
+            this.ctx.lineWidth = 10;
+            this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            this.ctx.stroke();
+
+            // Active Arc (0 to current angle)
+            const rad = -(this.throwAngle * (Math.PI / 180));
+            this.ctx.beginPath();
+            this.ctx.arc(0, 0, 40, rad, 0, true);
+
+            this.ctx.strokeStyle = '#ffff00';
+            this.ctx.shadowBlur = 10;
+            this.ctx.shadowColor = '#ffff00';
+            this.ctx.stroke();
+            this.ctx.shadowBlur = 0;
+
+            // Needle / Text
+            this.ctx.fillStyle = '#fff';
+            this.ctx.font = '12px "Press Start 2P"';
+            this.ctx.fillText(`${Math.floor(this.throwAngle)}Â°`, 10, -10);
+
+            this.ctx.restore();
+        }
+
+        this.ctx.restore();
+    }
+
+    // --- BACKGROUND VISUALS ---
+
+    getArenaTier() {
+        const s = parseFloat(this.highScore);
+        if (s < 50) return 'GREEN';
+        if (s < 100) return 'DESERT';
+        if (s < 150) return 'STADIUM';
+        if (s < 250) return 'CITY';
+        if (s < 400) return 'VOLCANO';
+        if (s < 600) return 'ATLANTIS';
+        if (s < 800) return 'SPACE';
+        if (s < 1000) return 'MOON';
+        return 'VALHALLA';
+    }
+
+    drawBackground(ctx, overrideTier = null) {
+        const w = this.width;
+        const h = this.height;
+        const tier = overrideTier || this.getArenaTier();
+
+        // --- SKY & GROUND COLORS ---
+        let skyTop, skyBot, groundColor;
+
+        switch (tier) {
+            case 'GREEN': skyTop = '#87CEEB'; skyBot = '#E0F7FA'; groundColor = '#2E8B57'; break;
+            case 'DESERT': skyTop = '#40E0D0'; skyBot = '#FFD700'; groundColor = '#DAA520'; break;
+            case 'STADIUM': skyTop = '#191970'; skyBot = '#FF4500'; groundColor = '#555555'; break;
+            case 'CITY': skyTop = '#000033'; skyBot = '#4B0082'; groundColor = '#111111'; break;
+            case 'VOLCANO': skyTop = '#300000'; skyBot = '#FF0000'; groundColor = '#200000'; break;
+            case 'ATLANTIS': skyTop = '#000080'; skyBot = '#00BFFF'; groundColor = '#006994'; break;
+            case 'SPACE': skyTop = '#000000'; skyBot = '#000033'; groundColor = '#333333'; break;
+            case 'MOON': skyTop = '#000000'; skyBot = '#000000'; groundColor = '#888888'; break;
+            case 'VALHALLA': skyTop = '#FFD700'; skyBot = '#FFFFFF'; groundColor = '#FFFFFF'; break;
+            default: skyTop = '#000'; skyBot = '#000'; groundColor = '#000';
+        }
+
+        // Sky Gradient
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, skyTop);
+        grad.addColorStop(1, skyBot);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Ground
+        ctx.fillStyle = groundColor;
+        ctx.fillRect(0, this.groundY, w, h - this.groundY);
+
+        // --- PARALLAX ELEMENTS ---
+        ctx.save();
+        const cx = this.cameraX * 0.5; // Parallax factor
+        const segmentW = 400;
+        const startSeg = Math.floor(cx / segmentW);
+        const endSeg = startSeg + Math.ceil(this.width / segmentW) + 1;
+
+        ctx.translate(-cx, 0); // Apply parallax transform
+
+        for (let i = startSeg; i < endSeg; i++) {
+            const x = i * segmentW;
+
+            if (tier === 'GREEN') {
+                // Trees
+                ctx.fillStyle = '#0f380f';
+                ctx.beginPath();
+                ctx.moveTo(x + 100, h - 40);
+                ctx.lineTo(x + 150, h - 150 - ((Math.sin(i * 12.98) - Math.floor(Math.sin(i * 12.98))) * 50));
+                ctx.lineTo(x + 200, h - 40);
+                ctx.fill();
+            }
+            else if (tier === 'DESERT') {
+                const rnd = Math.sin(i * 12.9898) * 43758.5453;
+                const rVal = rnd - Math.floor(rnd);
+                // Pyramids
+                ctx.fillStyle = '#CD853F';
+                ctx.beginPath();
+                ctx.moveTo(x + 50, h - 40);
+                ctx.lineTo(x + 200, h - 40 - 150 - (rVal * 100)); // Tall pyramid
+                ctx.lineTo(x + 350, h - 40);
+                ctx.fill();
+            }
+            else if (tier === 'STADIUM') {
+                // Bleachers & Lights
+                ctx.fillStyle = '#333';
+                ctx.fillRect(x, h - 200, 380, 160);
+                // Lights
+                ctx.fillStyle = '#fff';
+                ctx.beginPath(); ctx.arc(x + 50, h - 220, 10, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(x + 300, h - 220, 10, 0, Math.PI * 2); ctx.fill();
+            }
+            else if (tier === 'CITY') {
+                const rnd = Math.sin(i * 12.9898) * 43758.5453;
+                const rVal = rnd - Math.floor(rnd);
+                // Skyscrapers
+                const bh = 100 + (rVal * 300);
+                ctx.fillStyle = '#222';
+                ctx.fillRect(x + 50, h - 40 - bh, 100, bh);
+                // Windows
+                ctx.fillStyle = '#0ff';
+                if (rVal > 0.5) ctx.fillStyle = '#f0f';
+                for (let w = 0; w < bh; w += 40) ctx.fillRect(x + 60, h - 40 - bh + w + 10, 20, 20);
+            }
+            else if (tier === 'VOLCANO') {
+                const rnd = Math.sin(i * 12.9898) * 43758.5453;
+                const rVal = rnd - Math.floor(rnd);
+                // Mountain
+                ctx.fillStyle = '#300';
+                ctx.beginPath();
+                ctx.moveTo(x, h - 40);
+                ctx.lineTo(x + 200, h - 300);
+                ctx.lineTo(x + 400, h - 40);
+                ctx.fill();
+                // Lava flow
+                ctx.strokeStyle = '#f00';
+                ctx.lineWidth = 5;
+                ctx.beginPath(); ctx.moveTo(x + 200, h - 300); ctx.lineTo(x + 200 + (rVal * 50), h - 40); ctx.stroke();
+            }
+            else if (tier === 'ATLANTIS') {
+                const rnd = Math.sin(i * 12.9898) * 43758.5453;
+                const rVal = rnd - Math.floor(rnd);
+                // Ruins & Bubbles
+                ctx.fillStyle = '#004080';
+                ctx.fillRect(x + 100, h - 150, 50, 110);
+                ctx.fillRect(x + 200, h - 200, 50, 160);
+                // Bubbles
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                ctx.beginPath(); ctx.arc(x + 50, h - 100 - rVal * 200, 10, 0, Math.PI * 2); ctx.stroke();
+            }
+            else if (tier === 'SPACE') {
+                const rnd = Math.sin(i * 12.9898) * 43758.5453;
+                const rVal = rnd - Math.floor(rnd);
+                // Stars & Earth
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(x + rVal * 300, h - 300 - rVal * 200, 2, 2); // Tiny stars
+                if (i % 5 === 0) { // Planet occasionally
+                    ctx.fillStyle = '#2040aa';
+                    ctx.beginPath(); ctx.arc(x + 200, h - 350, 40, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+            else if (tier === 'MOON') {
+                // Craters
+                ctx.fillStyle = '#666';
+                ctx.beginPath(); ctx.ellipse(x + 200, h - 60, 50, 10, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#000'; // Sky is black
+            }
+            else if (tier === 'VALHALLA') {
+                // Clouds
+                ctx.fillStyle = 'rgba(255,255,255,0.5)';
+                ctx.beginPath(); ctx.arc(x + 100, h - 250, 60, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(x + 180, h - 220, 80, 0, Math.PI * 2); ctx.fill();
+                // Gold Pillars
+                ctx.fillStyle = '#ffd700';
+                ctx.fillRect(x + 50, h - 300, 20, 260);
+            }
+            // --- FLAGS ---
+            const flags = ['SE'];
+            const s = parseFloat(this.highScore);
+            if (s >= 50) flags.push('EG');
+            if (s >= 100) flags.push('US');
+            if (s >= 150) flags.push('JP');
+            if (s >= 250) flags.push('IS');
+            if (s >= 400) flags.push('GR');
+            if (s >= 600) flags.push('UN');
+            if (s >= 800) flags.push('US');
+
+            if (flags.length > 0) {
+                const flagType = flags[i % flags.length];
+                const flagX = x + 200;
+                const flagY = h - 200 - (['CITY', 'STADIUM'].includes(tier) ? 40 : 0);
+                this.drawFlag(ctx, flagX, flagY, flagType);
+            }
+        }
+
+        ctx.restore();
+    }
+
+    drawFlag(ctx, x, y, type) {
+        // Pole
+        ctx.fillStyle = '#888';
+        ctx.fillRect(x, y, 4, 100);
+
+        // Wave
+        const time = Date.now() / 300;
+
+        // Flag Rect with wave effect? 
+        // Simple shimmy:
+        const wave = Math.sin(time + x) * 5;
+
+        const w = 60;
+        const h = 40;
+        const fx = x + 4;
+        const fy = y + 5 + wave;
+
+        if (type === 'SE') {
+            ctx.fillStyle = '#006aa7'; // Blue
+            ctx.fillRect(fx, fy, w, h);
+            ctx.fillStyle = '#fecc00'; // Yellow
+            ctx.fillRect(fx + 15, fy, 10, h); // Vert
+            ctx.fillRect(fx, fy + 15, w, 10); // Horiz
+        }
+        else if (type === 'US') {
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(fx, fy, w, h);
+            ctx.fillStyle = '#b22234'; // Red stripes
+            for (let l = 0; l < h; l += 8) ctx.fillRect(fx, fy + l, w, 4);
+            ctx.fillStyle = '#3c3b6e'; // Blue canton
+            ctx.fillRect(fx, fy, 25, 20);
+        }
+        else if (type === 'CN') {
+            ctx.fillStyle = '#de2910'; // Red
+            ctx.fillRect(fx, fy, w, h);
+            ctx.fillStyle = '#ffde00'; // Stars (Yellow dot)
+            ctx.beginPath(); ctx.arc(fx + 10, fy + 10, 5, 0, Math.PI * 2); ctx.fill();
+        }
+        else if (type === 'RU') {
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(fx, fy, w, h / 3);
+            ctx.fillStyle = '#0039a6';
+            ctx.fillRect(fx, fy + h / 3, w, h / 3);
+            ctx.fillStyle = '#d52b1e';
+            ctx.fillRect(fx, fy + 2 * h / 3, w, h / 3);
+        }
+        else if (type === 'DE') {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(fx, fy, w, h / 3);
+            ctx.fillStyle = '#dd0000';
+            ctx.fillRect(fx, fy + h / 3, w, h / 3);
+            ctx.fillStyle = '#ffce00';
+            ctx.fillRect(fx, fy + 2 * h / 3, w, h / 3);
+        }
+        else if (type === 'FR') {
+            ctx.fillStyle = '#0055a4';
+            ctx.fillRect(fx, fy, w / 3, h);
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(fx + w / 3, fy, w / 3, h);
+            ctx.fillStyle = '#ef4135';
+            ctx.fillRect(fx + 2 * w / 3, fy, w / 3, h);
+        }
+    }
+
+    drawArenaCheerleaders() {
+        if (!this.stats) return;
+
+        const totalWeight = this.stats.getTotalWeight();
+        const count = Math.floor(totalWeight / 50);
+        if (count <= 0) return;
+
+        // Position them near the start line (World Pos: -50 to +X)
+        const baseY = this.height - 180;
+        const startX = -50;
+        const spacing = 40; // Tighter spacing but distributed
+
+        for (let i = 0; i < count; i++) {
+            // Pseudo-random distribution based on index
+            // 3 Rows of stands
+            const row = i % 3;
+            const rowOffset = row * 30; // 30px vertical steps
+            const randomX = Math.sin(i * 123) * 20; // Jitter x
+
+            const wx = startX + (i * spacing) + randomX;
+
+            const x = wx - this.cameraX; // Screen coordinate
+
+            // Culling
+            if (x < -100 || x > this.width + 100) continue;
+
+            const bounce = Math.sin(Date.now() / 150 + i * 2) * 10;
+            const y = baseY - rowOffset + bounce; // Higher up for back rows
+            const ctx = this.ctx;
+
+            // --- 80s AEROBIC STYLE ---
+            // Hair
+            ctx.fillStyle = '#ffff66';
+            ctx.beginPath();
+            ctx.arc(x, y - 5, 20, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Head
+            ctx.fillStyle = '#ffdab9';
+            ctx.beginPath();
+            ctx.arc(x, y, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Smile
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(x, y + 2, 6, 0.2, Math.PI - 0.2);
+            ctx.stroke();
+
+            // Body
+            ctx.fillStyle = '#ff00ff';
+            ctx.fillRect(x - 8, y + 15, 16, 25);
+
+            // Legs
+            ctx.strokeStyle = '#ffdab9';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(x - 5, y + 40);
+            ctx.lineTo(x - 10, y + 70);
+            ctx.moveTo(x + 5, y + 40);
+            ctx.lineTo(x + 10, y + 70);
+            ctx.stroke();
+
+            // Leg Warmers
+            ctx.strokeStyle = '#00ffff';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(x - 8, y + 60);
+            ctx.lineTo(x - 10, y + 70);
+            ctx.moveTo(x + 8, y + 60);
+            ctx.lineTo(x + 10, y + 70);
+            ctx.stroke();
+
+            // Arms
+            ctx.strokeStyle = '#ffdab9';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(x - 8, y + 20);
+            ctx.lineTo(x - 20, y - 5 + bounce * 0.5);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(x + 8, y + 20);
+            ctx.lineTo(x + 20, y - 5 + bounce * 0.5);
+            ctx.stroke();
+
+            // Pompoms
+            ctx.fillStyle = (Math.floor(Date.now() / 100) % 2 === 0) ? '#ff00ff' : '#00ffff';
+            ctx.beginPath();
+            ctx.arc(x - 20, y - 5 + bounce * 0.5, 8, 0, Math.PI * 2);
+            ctx.arc(x + 20, y - 5 + bounce * 0.5, 8, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    gameLoop() {
+        this.update();
+        this.draw();
+        requestAnimationFrame(() => this.gameLoop());
+    }
+}
+
+// --- src/main.js ---
+// Basic error handler to see what's wrong without console
+window.onerror = function (msg, url, line) {
+    alert("Error: " + msg + "\nLine: " + line);
+    const div = document.createElement('div');
+    div.style.position = 'absolute';
+    div.style.top = '0';
+    div.style.left = '0';
+    div.style.background = 'red';
+    div.style.color = 'white';
+    div.style.padding = '20px';
+    div.style.zIndex = '9999';
+    div.textContent = "Error: " + msg + " at " + line;
+    document.body.appendChild(div);
+};
+
+// Start game
+window.addEventListener('DOMContentLoaded', () => {
+    try {
+        console.log("Initializing game...");
+        const canvas = document.getElementById('game-canvas');
+        if (!canvas) throw new Error("Canvas not found!");
+
+        // Check if classes are loaded
+        if (typeof Game === 'undefined') throw new Error("Game class not loaded!");
+
+        const game = new Game(canvas);
+        game.start();
+        console.log('Spear Thrower Game Started!');
+    } catch (e) {
+        alert("Startup Error: " + e.message);
+    }
+});
+    </script>
+</body>
+</html>
